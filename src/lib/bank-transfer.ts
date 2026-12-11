@@ -170,6 +170,14 @@ export async function saveBankSettings(
     });
 }
 export function commercialDigest(order: any) {
+  const canonicalData = (value: any): any => {
+    if (Array.isArray(value)) return value.map(canonicalData);
+    if (value && typeof value === "object")
+      return Object.fromEntries(
+        Object.keys(value).sort().map((key) => [key, canonicalData(value[key])]),
+      );
+    return value;
+  };
   const address = (v: any) =>
     v
       ? Object.fromEntries(
@@ -202,11 +210,18 @@ export function commercialDigest(order: any) {
           .sort((a: any, b: any) => a.id.localeCompare(b.id)),
         shipping: (order.shipping_methods ?? [])
           .map((m: any) => ({
-            id: m.id,
-            shipping_option_id: m.shipping_option_id,
+            shipping_option_id: m.shipping_option_id ?? null,
             amount: Number(m.amount),
+            data: canonicalData(m.data ?? null),
+            ...(m.shipping_option_id == null ? { name: m.name ?? null } : {}),
           }))
-          .sort((a: any, b: any) => a.id.localeCompare(b.id)),
+          // Native review replaces shipping rows even when the commercial
+          // choice is unchanged. Retain every option/price tuple, not row IDs.
+          .sort((a: any, b: any) => {
+            const left = JSON.stringify(a);
+            const right = JSON.stringify(b);
+            return left < right ? -1 : left > right ? 1 : 0;
+          }),
         shipping_address: address(order.shipping_address),
         billing_address: address(order.billing_address),
       }),
