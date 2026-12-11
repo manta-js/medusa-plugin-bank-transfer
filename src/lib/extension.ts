@@ -45,6 +45,11 @@ const locked = <T>(
  * registers native hooks. Register explicitly in the optional host registry. */
 export const bankTransferExtension = {
   id: "bank-transfer",
+  storeRoutes: [
+    { path: "/store/bank-transfer-settings", methods: ["GET", "HEAD"] },
+    { path: "/store/bank-transfers", prefix: true, methods: ["GET", "HEAD", "POST"] },
+    { path: "/store/payment-providers", methods: ["GET", "HEAD"] },
+  ],
   // Credit prepares first, so Bank sees the actual remaining native amount.
   order: 100,
   feature: {

@@ -1,3 +1,4 @@
+import { authorizeBankAdmin } from "../lib/authorize-admin";
 import { assertCompanyBankLifecycle } from "../lib/capabilities";
 import { defineMiddlewares, authenticate } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
@@ -56,6 +57,48 @@ export default defineMiddlewares({
         ],
       }),
     ),
+    {
+      matcher: "/admin/bank-transfer-settings",
+      method: "GET",
+      middlewares: [
+        authorizeBankAdmin({ resource: "store", operation: "read" }),
+      ],
+    },
+    {
+      matcher: "/admin/bank-transfer-settings",
+      method: "POST",
+      middlewares: [
+        authorizeBankAdmin({ resource: "store", operation: "update" }),
+      ],
+    },
+    ...[
+      "/admin/bank-transfers",
+      "/admin/bank-transfers/orders/:order_id",
+      "/admin/bank-transfers/orders/:order_id/proof/:proof_id/download",
+    ].map((matcher) => ({
+      matcher,
+      method: "GET" as const,
+      middlewares: [
+        authorizeBankAdmin({ resource: "order", operation: "read" }),
+      ],
+    })),
+    {
+      matcher: "/admin/bank-transfers/orders/:order_id/review",
+      method: "POST",
+      middlewares: [
+        authorizeBankAdmin({ resource: "order", operation: "update" }),
+      ],
+    },
+    {
+      matcher: "/admin/bank-transfers/orders/:order_id/receipts",
+      method: "POST",
+      middlewares: [
+        authorizeBankAdmin([
+          { resource: "order", operation: "update" },
+          { resource: "capture", operation: "create" },
+        ]),
+      ],
+    },
     ...["/store/bank-transfer-settings", "/store/bank-transfers*"].map(
       (matcher) => ({
         matcher,
