@@ -3,7 +3,7 @@
   "status": "pending",
   "package": "@mantajs/bank-transfer",
   "version": "1.0.0",
-  "runtime_source": "3033cd554b942b6e5f84c6f552ff2dd722b3d01e",
+  "runtime_source": "1e183e2f7b0041c015ad1fc3a35a7337bce1354c",
   "scope": "Candidate documentation reseal. Historical executed receipts remain in docs/history; no current archive, registry, browser or Cloud receipt is inferred.",
   "required": "Exact final archives, dependency graphs, native/browser scenarios and registry checks must be matched by the release owner before promotion."
 }
