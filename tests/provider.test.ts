@@ -83,3 +83,15 @@ test("pure provider preserves native session correlation and rejects forged rece
     /received|receipt/i,
   );
 });
+
+test("an unconfigured provider may boot but cannot initiate an empty transfer", async () => {
+  const provider = new Provider({}, { instructions: "" });
+  await assert.rejects(
+    provider.initiatePayment({
+      amount: 100,
+      currency_code: "eur",
+      data: { session_id: "payses_unconfigured" },
+    } as any),
+    /instructions/,
+  );
+});

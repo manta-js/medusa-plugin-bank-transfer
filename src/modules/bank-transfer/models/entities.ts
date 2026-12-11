@@ -52,3 +52,16 @@ export const BankTransferIntent = model.define("bank_transfer_intent", {
   proof_id: model.text().nullable(),
   order_id: model.text().nullable(),
 });
+
+export const BankTransferCheckout = model.define("bank_transfer_checkout", {
+  id: model.id({ prefix: "bankcheckout" }).primaryKey(),
+  request_key: model.text().unique(),
+  generation: model.number().default(1),
+  cart_id: model.text(),
+  intent_id: model.text().nullable(),
+  previous: model.json().nullable(),
+  order_id: model.text().nullable(),
+  status: model
+    .enum(["preparing", "prepared", "binding", "completed", "compensated"])
+    .default("preparing"),
+});

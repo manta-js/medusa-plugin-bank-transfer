@@ -1,11 +1,17 @@
+import { assertCompanyBankLifecycle } from "../lib/capabilities";
 import { defineMiddlewares, authenticate } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { completeBankCart } from "../lib/complete-route";
+import {
+  filterNativeBankProviders,
+  authorizeNativeBankSession,
+} from "../lib/native-payment";
 import { bankFulfillmentGate } from "../lib/fulfillment-gate";
 import {
   nativeCart,
   getPersonalResource,
   isBankProvider,
+  isActiveBankSession,
 } from "../lib/bank-transfer";
 const noStore = (_req: any, res: any, next: any) => {
   res.setHeader("Cache-Control", "private, no-store");
@@ -13,6 +19,34 @@ const noStore = (_req: any, res: any, next: any) => {
 };
 export default defineMiddlewares({
   routes: [
+    {
+      matcher: "/store/payment-providers",
+      middlewares: [filterNativeBankProviders],
+    },
+    {
+      matcher: "/store/payment-collections/:id/payment-sessions",
+      method: "POST",
+      middlewares: [
+        authenticate("customer", ["session", "bearer"], {
+          allowUnauthenticated: true,
+        }),
+        authorizeNativeBankSession,
+      ],
+    },
+    {
+      matcher: "/store/b2b/companies/:company_id/carts/:cart_id/complete",
+      method: "POST",
+      middlewares: [
+        async (req: any, _res: any, next: any) => {
+          const cart = await nativeCart(req.scope, req.params.cart_id);
+          if (
+            cart.payment_collection?.payment_sessions?.some(isActiveBankSession)
+          )
+            assertCompanyBankLifecycle(req.scope, cart);
+          return next();
+        },
+      ],
+    },
     ...["/admin/bank-transfer-settings", "/admin/bank-transfers*"].map(
       (matcher) => ({
         matcher,
@@ -35,6 +69,12 @@ export default defineMiddlewares({
         async (req: any, res: any, next: any) => {
           const cart = await nativeCart(req.scope, req.params.id);
           if (cart.metadata?.b2b_context) {
+            if (
+              cart.payment_collection?.payment_sessions?.some(
+                isActiveBankSession,
+              )
+            )
+              assertCompanyBankLifecycle(req.scope, cart);
             if (req.scope.hasRegistration("b2b_core")) return next();
             throw new MedusaError(
               MedusaError.Types.FORBIDDEN,

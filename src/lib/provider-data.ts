@@ -1,9 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import {
-  BigNumber,
-  ContainerRegistrationKeys,
-  MedusaError,
-} from "@medusajs/framework/utils";
+import { BigNumber, MedusaError } from "@medusajs/framework/utils";
+import { assertBankAvailable } from "./capabilities";
 import { getBankSettings } from "./bank-transfer";
 import { signBankContext } from "./signed-context";
 export { signBankContext } from "./signed-context";
@@ -17,19 +14,14 @@ export async function bankProviderData(
   },
   _buyerData?: Record<string, unknown>,
 ) {
+  await assertBankAvailable(scope);
   const settings = input.settings ?? (await getBankSettings(scope));
   if (!settings.enabled)
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
       "Bank transfer is disabled",
     );
-  const config = scope.resolve<{
-    projectConfig: { http: { jwtSecret?: string }; jwtSecret?: string };
-  }>(ContainerRegistrationKeys.CONFIG_MODULE);
-  const secret =
-    config.projectConfig.http?.jwtSecret ??
-    config.projectConfig.jwtSecret ??
-    "";
+  const secret = process.env.BANK_TRANSFER_CONTEXT_SECRET ?? "";
   const signed = signBankContext(
     {
       resource_id: input.resource_id,

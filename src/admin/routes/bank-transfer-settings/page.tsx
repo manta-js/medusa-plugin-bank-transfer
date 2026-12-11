@@ -1,4 +1,3 @@
-import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Button, Container, Heading, Label, Text } from "@medusajs/ui";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
@@ -116,8 +115,8 @@ const BankTransferSettings = () => {
             received.
           </Text>
           <Text size="small">
-            Company-specific commercial rules are configured in Company Payment
-            Options.
+            The provider must also be registered and enabled in the checkout
+            region.
           </Text>
           <div>
             <Button type="submit" disabled={busy}>
@@ -130,4 +129,4 @@ const BankTransferSettings = () => {
   );
 };
 export default BankTransferSettings;
-export const config = defineRouteConfig({ label: "Bank transfer settings" });
+// Navigation is registered only under native Settings.

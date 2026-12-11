@@ -95,7 +95,6 @@ const BankTransfers = () => {
     order = detail?.order;
   const totals = state?.totals || {};
   const currency = order?.currency_code || "eur";
-  const business = !!order?.metadata?.b2b_context;
   return (
     <div className="flex flex-col gap-6" data-bank-transfers-admin>
       <Container>
@@ -277,12 +276,7 @@ const BankTransfers = () => {
                       <Text>Latest reason: {state.review_reason}</Text>
                     )}
                   </section>
-                  {business ? (
-                    <Text>
-                      This company order has its own commercial terms. Record
-                      funds through its schedule in Company Payment Options.
-                    </Text>
-                  ) : (
+                  {
                     <form
                       className="flex flex-col gap-4"
                       data-bank-receipt-form
@@ -296,7 +290,7 @@ const BankTransfers = () => {
                           };
                         void run(async () => {
                           await api(`${base()}/receipts`, "POST", {
-                            amount: Number(amount),
+                            amount,
                             reference: reference.trim(),
                             idempotency_key: receiptKey.current.key,
                           });
@@ -352,7 +346,7 @@ const BankTransfers = () => {
                         </Button>
                       </div>
                     </form>
-                  )}
+                  }
                 </>
               )
             )}

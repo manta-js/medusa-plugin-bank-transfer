@@ -1,49 +1,13 @@
-> Local unpublished PALAS port candidate: `@b2b/bank-transfer@0.2.1-medusa.2.23.1.0`, native Medusa2.23.1/UI4.3.1. Previous edition receipts below do not qualify this port; a dedicated feature recipe remains required before activation.
+# Manta Bank Transfer
 
-# Bank Transfer 0.2.0
+Independent offline bank transfer provider for Medusa2.23.1. Package candidate `@mantajs/bank-transfer@1.0.0` is not published or runtime-qualified yet.
 
-> Historical edition: `@b2b/bank-transfer@0.2.0` for Medusa **2.23.0**. Executed component, archive-consumer, HTTP/SQL and browser scenarios and remaining qualification limits are recorded in the compatibility matrix. See [compatibility](docs/compatibility.md) and [installation](docs/installation.md). Historical 2.22.x evidence below remains tied to its original candidate.
+Customers receive merchant instructions and can upload private PDF/PNG/JPEG evidence. Merchants review evidence and record funds actually received as native payment captures. Uploading or accepting proof never captures payment. Partial receipts and retries use native amounts and durable idempotency keys.
 
+Works without Manta Core, Documents or Company Payment Options. Optional Manta Company integration uses a structural checkout extension and a host access adapter; no Core import or mandatory peer is present. No payment terms, schedules, bank API or automatic reconciliation.
 
-Record offline bank commitments, private payment evidence and merchant-attested receipts without connecting to a bank. This independent plugin needs neither Core nor Company Payment Options. A document, approval, authorization and actual receipt of funds are different facts.
+Start with [installation](docs/installation.md), [API](docs/api.md), [security](docs/security.md), and [compatibility](docs/compatibility.md). The native Order widget shows immutable instructions, private evidence and received/remaining totals; historical orders remain available after provider deactivation.
 
-Requires Node `>=22.22.0` and the exact native peers in [compatibility](docs/compatibility.md). This edition declares Medusa 2.23.0; the compatibility matrix records the host integration scenarios and limits. No npm publication is claimed.
+Development: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Build emits the Medusa plugin under `.medusa/server`; published files include compiled assets and public documentation only. This candidate has no registry publication receipt.
 
-## Quickstart in your Medusa application
-
-Obtain the compiled local archive and checksum. Set `PLUGIN_ARCHIVE` to that archive; install Core's local archive together when required (Core 0.3.0 for Company Payment Options and Consignment).
-
-```sh
-export PLUGIN_ARCHIVE=/absolute/path/to/plugin.tgz
-npm install "$PLUGIN_ARCHIVE"
-```
-
-Merge this into `medusa-config.ts` while preserving host database/HTTP configuration and other providers:
-
-```ts
-plugins: [{ resolve: "@b2b/bank-transfer", options: {} }],
-modules: [{
-  resolve: "@medusajs/medusa/payment",
-  options: { providers: [{
-    resolve: "@b2b/bank-transfer/providers/bank-transfer",
-    id: "bank",
-    options: { instructions: "Use the order reference", context_secret: process.env.JWT_SECRET },
-  }] },
-}],
-```
-
-
-Use the same secret as `projectConfig.http.jwtSecret`, at least 32 characters. Enable `pp_bank-transfer_bank` in the intended native Region after migrations. Configure Settings → Virement bancaire before checkout. The native Payment module needs no Company dependency. Keep other registered providers when composing the array. The provider is intentionally offline: native capture/refund calls refuse to claim a bank operation.
-
-Generic settings default to `enabled:true`, `instructions:""`, `proof_required:false`. The personal policy defaults to customer commitment and funds required for preparation. A trusted server wrapper may supply a stricter policy; clients cannot supply signed policy context. No external bank credential is needed.
-
-```sh
-npx medusa db:migrate
-npx medusa user -e admin@example.test -p 'replace-with-a-local-test-password'
-npx medusa build
-npx medusa develop
-```
-
-For Consignment, run the required constraint installer after migrations and before first use as described above. Follow [installation](docs/installation.md) for all prerequisites and local peer archives, then run a [synthetic use case](docs/use-cases.md). The host owns PostgreSQL, HTTP secrets, native module configuration and real provider setup.
-
-The complete offline reference starts at [docs/index.md](docs/index.md): API and middleware, data, exports, security, operations and release limits. No private workspace, demo server or source monorepo is required.
+MIT. The standalone repository starts from the existing Medusa bank transfer implementation, without importing private monorepo history.

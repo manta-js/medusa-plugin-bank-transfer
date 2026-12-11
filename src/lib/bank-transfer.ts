@@ -8,6 +8,8 @@ import {
 import { z } from "@medusajs/framework/zod";
 import type BankTransferService from "../modules/bank-transfer/service";
 import { minor, major } from "./money";
+import { assertBankResourceAccess } from "./access";
+import { assertBankAvailable } from "./capabilities";
 
 export const bankSettingsSchema = z
   .object({
@@ -21,16 +23,35 @@ export const bankPolicySchema = z
   .object({
     acceptance: z.enum(["customer", "merchant", "funds"]).default("customer"),
     release: z.enum(["accepted", "funds"]).default("funds"),
-    term_release: z.enum(["paid", "commitment"]).optional(),
   })
   .strict();
 export type BankPolicy = z.infer<typeof bankPolicySchema>;
-export const bankSnapshotSchema = bankSettingsSchema
+const bankSnapshotFields = bankSettingsSchema
   .extend(bankPolicySchema.shape)
   .extend({ reference: z.string().max(200).optional() });
+// Historical CPO snapshots may carry a paid-only release flag. Preserve the
+// stricter historical behavior while refusing terms on every new policy input.
+export const bankSnapshotSchema = z.preprocess((value) => {
+  if (!value || typeof value !== "object" || !("term_release" in value))
+    return value;
+  const { term_release, ...snapshot } = value as Record<string, unknown>;
+  return term_release === "paid" ? { ...snapshot, release: "funds" } : snapshot;
+}, bankSnapshotFields);
 export type BankSnapshot = z.infer<typeof bankSnapshotSchema>;
 export const isBankProvider = (id: string) =>
   id.startsWith("pp_bank-transfer_");
+export const isActiveBankSession = (session: {
+  provider_id: string;
+  status?: string;
+}) =>
+  isBankProvider(session.provider_id) &&
+  [
+    "pending",
+    "requires_more",
+    "authorized",
+    "captured",
+    "pending_authorization",
+  ].includes(session.status ?? "");
 const invalid = (message: string): never => {
   throw new MedusaError(MedusaError.Types.INVALID_DATA, message);
 };
@@ -67,6 +88,8 @@ const orderFields = [
   "shipping_methods.*",
   "shipping_address.*",
   "billing_address.*",
+  "payment_collections.payment_sessions.provider_id",
+  "payment_collections.payments.provider_id",
   "payment_collections.payments.captures.*",
   "payment_collections.payments.refunds.*",
 ];
@@ -199,6 +222,7 @@ export async function nativeCart(scope: MedusaContainer, id: string) {
       fields: [
         "id",
         "customer_id",
+        "region_id",
         "metadata",
         "completed_at",
         "currency_code",
@@ -224,13 +248,7 @@ export async function getPersonalResource(
     type === "cart"
       ? await nativeCart(scope, id)
       : await nativeOrder(scope, id);
-  if (resource.metadata?.b2b_context)
-    denied("Use the company-scoped bank transfer API");
-  if (customerId && resource.customer_id !== customerId)
-    throw new MedusaError(
-      MedusaError.Types.FORBIDDEN,
-      "Bank resource is not owned by this customer",
-    );
+  await assertBankResourceAccess(scope, type, resource, customerId);
   return resource;
 }
 export async function uploadBankProof(
@@ -252,15 +270,24 @@ export async function uploadBankProof(
       input.resource_type === "cart"
         ? await nativeCart(scope, input.resource_id)
         : await nativeOrder(scope, input.resource_id);
-    if (order.customer_id !== input.customer_id)
-      denied("Only this resource's customer may submit a bank proof");
+    await assertBankResourceAccess(
+      scope,
+      input.resource_type,
+      order,
+      input.customer_id,
+    );
+    await assertBankAvailable(scope, order.region_id);
     if (order.status === "canceled" || order.completed_at)
       denied("Closed resource cannot receive bank proof");
     const existing =
       input.resource_type === "order"
         ? await submission(scope, input.resource_id)
         : null;
-    if (existing?.committed && existing.status !== "rejected")
+    if (
+      existing?.committed &&
+      existing.proof_id &&
+      existing.status !== "rejected"
+    )
       denied(
         "Bank proof is frozen after commitment; request merchant rejection to replace it",
       );
@@ -351,6 +378,7 @@ export async function downloadBankProof(
 ) {
   const [proof] = await svc(scope).listBankTransferProofs({
     id: proofId,
+    resource_type: "order",
     resource_id: orderId,
   });
   if (!proof)
@@ -379,6 +407,7 @@ export async function prepareBankSubmission(
       ...bankPolicySchema.parse(input.policy ?? {}),
     };
     if (!settings.enabled) denied("Bank transfer is disabled");
+    await assertBankAvailable(scope);
     const proof = await latestProof(scope, input.order_id, input.customer_id);
     if (
       proof &&
@@ -514,9 +543,7 @@ function projectBankState(
       (settings.acceptance === "merchant" && s.status === "approved") ||
       (settings.acceptance === "funds" && funds));
   const preparation_allowed =
-    accepted &&
-    (settings.release === "accepted" || funds) &&
-    (settings.term_release !== "paid" || funds);
+    accepted && (settings.release === "accepted" || funds);
   let message: string;
   if (native.status === "canceled") message = "Order canceled";
   else if (s.status === "rejected")
@@ -647,7 +674,7 @@ export async function prepareCartBankIntent(
   if (cart.metadata?.b2b_context && !policy)
     denied("Use the company-scoped bank transfer API");
   const sessions = (cart.payment_collection?.payment_sessions ?? []).filter(
-    (s: any) => isBankProvider(s.provider_id),
+    (s: any) => isActiveBankSession(s),
   );
   if (!sessions.length) return null;
   const [prior] = await svc(scope).listBankTransferIntents({
@@ -659,6 +686,7 @@ export async function prepareCartBankIntent(
     ...bankPolicySchema.parse(policy ?? {}),
   };
   if (!settings.enabled) denied("Bank transfer is disabled");
+  await assertBankAvailable(scope, cart.region_id);
   if (!cart.customer_id) denied("Sign in before bank transfer checkout");
   for (const session of sessions)
     if (
@@ -786,7 +814,8 @@ export async function ensurePersonalOrderSubmission(
   const existing = await submission(scope, orderId);
   if (existing) return existing;
   const native = await nativeOrder(scope, orderId);
-  if (native.metadata?.b2b_context) return null;
+  if (native.metadata?.b2b_context || native.metadata?.b2b_placement)
+    return null;
   const { data } = await scope
     .resolve<any>(ContainerRegistrationKeys.QUERY)
     .graph({
@@ -794,7 +823,10 @@ export async function ensurePersonalOrderSubmission(
       fields: ["cart_id"],
       filters: { order_id: orderId },
     });
-  return data[0]?.cart_id
-    ? bindCartBankIntent(scope, orderId, data[0].cart_id)
-    : null;
+  if (!data[0]?.cart_id) return null;
+  const checkouts = await svc(scope).listBankTransferCheckouts({
+    cart_id: data[0].cart_id,
+  });
+  if (checkouts.some((row) => row.status !== "compensated")) return null;
+  return bindCartBankIntent(scope, orderId, data[0].cart_id);
 }

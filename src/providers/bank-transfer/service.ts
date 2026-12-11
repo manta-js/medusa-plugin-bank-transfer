@@ -27,7 +27,7 @@ import type {
   ProviderWebhookPayload,
   WebhookActionResult,
 } from "@medusajs/framework/types";
-type Options = { instructions: string; context_secret?: string };
+type Options = { instructions?: string; context_secret?: string };
 import { BigNumber } from "@medusajs/framework/utils";
 import { verifyBankContext, type BankContext } from "../../lib/signed-context";
 type BankData = {
@@ -58,9 +58,9 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
   static identifier = "bank-transfer";
   static validateOptions(options: Record<string, unknown>) {
     if (
-      typeof options.instructions !== "string" ||
-      !options.instructions.trim() ||
-      options.instructions.length > 2000
+      options.instructions !== undefined &&
+      (typeof options.instructions !== "string" ||
+        options.instructions.length > 2000)
     )
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
@@ -89,12 +89,14 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
         MedusaError.Types.INVALID_DATA,
         "Native payment session_id is required",
       );
-    let instructions = this.config.instructions;
+    let instructions = this.config.instructions ?? "";
     let bankContext: BankContext | undefined;
     if (input.data?.bank_context !== undefined) {
       const c = verifyBankContext(
         input.data.bank_context,
-        this.config.context_secret ?? "",
+        this.config.context_secret ??
+          process.env.BANK_TRANSFER_CONTEXT_SECRET ??
+          "",
       );
       if (
         c.amount !== new BigNumber(input.amount).numeric.toString() ||
@@ -104,9 +106,14 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
           MedusaError.Types.INVALID_DATA,
           "Bank context amount or currency changed",
         );
-      instructions = c.instructions || this.config.instructions;
+      instructions = c.instructions || this.config.instructions || "";
       bankContext = c;
     }
+    if (!instructions.trim())
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Configure receiving instructions before bank transfer checkout",
+      );
     const id = randomUUID();
     return {
       id,
@@ -155,12 +162,14 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
         MedusaError.Types.INVALID_DATA,
         "Updating bank payment requires persisted session data; recreate the bank payment session",
       );
-    let instructions = this.config.instructions;
+    let instructions = this.config.instructions ?? "";
     let bankContext: BankContext | undefined;
     if (input.data.bank_context !== undefined) {
       bankContext = verifyBankContext(
         input.data.bank_context,
-        this.config.context_secret ?? "",
+        this.config.context_secret ??
+          process.env.BANK_TRANSFER_CONTEXT_SECRET ??
+          "",
       );
       if (
         bankContext.amount !== new BigNumber(input.amount).numeric.toString() ||
@@ -170,8 +179,13 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
           MedusaError.Types.INVALID_DATA,
           "Bank context amount or currency changed",
         );
-      instructions = bankContext.instructions || this.config.instructions;
+      instructions = bankContext.instructions || this.config.instructions || "";
     }
+    if (!instructions.trim())
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Configure receiving instructions before bank transfer checkout",
+      );
     return {
       data: {
         id: input.data.id,

@@ -7,6 +7,7 @@ import {
 import {
   createOrderPaymentCollectionWorkflow,
   markPaymentCollectionAsPaid,
+  capturePaymentWorkflow,
 } from "@medusajs/medusa/core-flows";
 import {
   bankService,
@@ -121,7 +122,13 @@ export async function recordBankReceipt(
         .resolve<any>(ContainerRegistrationKeys.QUERY)
         .graph({
           entity: "payment_collection",
-          fields: ["id", "status", "payments.id", "payments.captures.*"],
+          fields: [
+            "id",
+            "status",
+            "payments.id",
+            "payments.canceled_at",
+            "payments.captures.*",
+          ],
           filters: { id: receipt.payment_collection_id },
         });
       if (data[0]?.status === "not_paid")
@@ -133,11 +140,37 @@ export async function recordBankReceipt(
           },
           context: { transactionId: `${receipt.id}-receipt` },
         });
+      // Recover a crash after native authorization and before capture. The
+      // receipt-owned collection never contains any unrelated customer funds.
+      if (
+        ["authorized", "partially_authorized"].includes(data[0]?.status) &&
+        outstanding > 0n
+      ) {
+        const payment = data[0]?.payments?.find((p: any) => !p.canceled_at);
+        if (!payment)
+          throw new MedusaError(
+            MedusaError.Types.UNEXPECTED_STATE,
+            "Native receipt payment is missing",
+          );
+        await capturePaymentWorkflow(scope).run({
+          input: {
+            payment_id: payment.id,
+            amount: major(outstanding, order.currency_code),
+            captured_by: input.actor_id,
+          },
+          context: { transactionId: `${receipt.id}-recovery-capture` },
+        });
+      }
       const { data: paid } = await scope
         .resolve<any>(ContainerRegistrationKeys.QUERY)
         .graph({
           entity: "payment_collection",
-          fields: ["id", "payments.id", "payments.captures.*"],
+          fields: [
+            "id",
+            "payments.id",
+            "payments.canceled_at",
+            "payments.captures.*",
+          ],
           filters: { id: receipt.payment_collection_id },
         });
       const captures = (paid[0]?.payments ?? []).flatMap(
@@ -161,7 +194,9 @@ export async function recordBankReceipt(
         await retireAwaitingCollections(scope, input.order_id);
       receipt = await service.updateBankTransferReceipts({
         id: receipt.id,
-        payment_id: paid[0].payments[0].id,
+        payment_id: paid[0].payments.find(
+          (payment: any) => payment.captures?.length,
+        )?.id,
         status: "recorded",
       });
       return {

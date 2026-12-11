@@ -1,6 +1,6 @@
 {
-  "name": "@b2b/bank-transfer",
-  "version": "0.2.1-medusa.2.23.1.0",
+  "name": "@mantajs/bank-transfer",
+  "version": "1.0.0",
   "description": "Independent offline bank transfer provider, private evidence and native receipt tracking for Medusa 2.23.1",
   "files": [
     ".medusa/server",
@@ -21,11 +21,22 @@
       "default": "./.medusa/server/src/admin/index.js"
     },
     "./providers/*": "./.medusa/server/src/providers/*/index.js",
-    "./workflows": "./.medusa/server/src/workflows/index.js"
+    "./workflows": "./.medusa/server/src/workflows/index.js",
+    ".": {
+      "types": "./.medusa/server/src/index.d.ts",
+      "default": "./.medusa/server/src/index.js"
+    },
+    "./lib/*": {
+      "types": "./.medusa/server/src/lib/*.d.ts",
+      "default": "./.medusa/server/src/lib/*.js"
+    }
   },
   "scripts": {
     "build": "medusa plugin:build",
-    "test:unit": "tsx --test tests/*.test.ts"
+    "test:unit": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.admin.json",
+    "test": "tsx --test tests/*.test.ts",
+    "lint": "eslint src tests"
   },
   "peerDependencies": {
     "@medusajs/framework": "2.23.1",
@@ -52,10 +63,19 @@
     "react-dom": "19.3.1",
     "react-router-dom": "7.18.5",
     "ts-node": "^10.9.2",
-    "vite": "7.3.7"
+    "vite": "7.3.7",
+    "tsx": "^4.20.0",
+    "typescript": "^5.6.3",
+    "eslint": "10.15.0",
+    "@typescript-eslint/parser": "8.74.0",
+    "eslint-plugin-react-hooks": "7.1.1"
   },
   "engines": {
     "node": ">=22.22.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manta-js/medusa-plugin-bank-transfer.git"
+  }
 }

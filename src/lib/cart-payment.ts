@@ -6,6 +6,11 @@ import {
   createPaymentSessionsWorkflow,
 } from "@medusajs/medusa/core-flows";
 import { nativeCart, isBankProvider, type BankSettings } from "./bank-transfer";
+import {
+  assertCompanyBankLifecycle,
+  assertBankAvailable,
+} from "./capabilities";
+import { assertBankResourceAccess } from "./access";
 import { bankProviderData } from "./provider-data";
 export async function createBankCartPaymentSession(
   scope: MedusaContainer,
@@ -17,17 +22,15 @@ export async function createBankCartPaymentSession(
   },
 ) {
   let cart = await nativeCart(scope, input.cart_id);
-  if (cart.customer_id !== input.customer_id)
-    throw new MedusaError(
-      MedusaError.Types.FORBIDDEN,
-      "Bank cart is not owned by this customer",
-    );
+  await assertBankResourceAccess(scope, "cart", cart, input.customer_id);
+  assertCompanyBankLifecycle(scope, cart);
   if (cart.completed_at)
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
       "Cart is already completed",
     );
   const providerId = input.provider_id ?? "pp_bank-transfer_bank";
+  await assertBankAvailable(scope, cart.region_id, providerId);
   if (!isBankProvider(providerId))
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,

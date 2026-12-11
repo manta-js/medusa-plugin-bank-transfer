@@ -4,6 +4,7 @@ import {
   ContainerRegistrationKeys,
 } from "@medusajs/framework/utils";
 import { z } from "@medusajs/framework/zod";
+import { getBankCapabilities } from "./capabilities";
 import { createBankCartPaymentSession } from "./cart-payment";
 import {
   bankSettingsSchema,
@@ -35,7 +36,10 @@ function parse<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   return result.data;
 }
 export async function adminSettings(req: MedusaRequest, res: MedusaResponse) {
-  return res.json({ bank_transfer_settings: await getBankSettings(req.scope) });
+  return res.json({
+    bank_transfer_settings: await getBankSettings(req.scope),
+    bank_transfer_capability: await getBankCapabilities(req.scope),
+  });
 }
 export async function updateSettings(req: MedusaRequest, res: MedusaResponse) {
   return res.json({

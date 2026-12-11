@@ -5,6 +5,7 @@ import {
   BankTransferSubmission,
   BankTransferReceipt,
   BankTransferIntent,
+  BankTransferCheckout,
 } from "./models";
 export default class BankTransferService extends MedusaService({
   BankTransferSetting,
@@ -12,4 +13,5 @@ export default class BankTransferService extends MedusaService({
   BankTransferSubmission,
   BankTransferReceipt,
   BankTransferIntent,
+  BankTransferCheckout,
 }) {}

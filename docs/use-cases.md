@@ -1,19 +1,11 @@
-# Reproducible synthetic integration recipes
+# Synthetic consumer scenarios
 
-Use a disposable Customer, priced cart, supported Region and enabled bank provider. Set `BASE_URL`, `CUSTOMER_TOKEN`, `PUBLISHABLE_KEY`, `CART_ID`, `ORDER_ID`, `ADMIN_TOKEN` from that application. Create a session, complete the cart using the native completion URL, then read its order. If proof is required, upload valid synthetic PDF/PNG/JPEG bytes before completion. Confirm it is an unpaid native order; merchant approval still must not create capture. Record only an actual synthetic external receipt in this isolated test.
+1. Native Medusa without any Core/CPO/Documents package: install/migrate, enable the provider in a synthetic Region, configure instructions, select Bank, upload private proof, complete one Order. Native captures remain0.
+2. Receive40 then60 of an Order100 with two distinct receipt keys. Replay each key after a lost response: same native captures and exact remaining balance. Reject same key with changed amount/reference, overpayment, canceled and draft Orders.
+3. Fail after native receipt authorization before capture, then retry. Exactly one corresponding native capture, receipt recorded, no duplicate Order/collection. Stop original pending bank collection only after full settlement.
+4. Disable native provider, Region link or plugin flag: new selection/session/upload/completion refused. Existing owner/merchant may read/download history; merchant may still reconcile actual funds.
+5. Two customers and two Companies: foreign resource ID, foreign proof ID, removed metadata and revoked Buyer all refuse unauthorized reads/uploads/downloads. Browser-only Company IDs never grant permission.
+6. Optional Company extension without CPO: duplicate prepare returns same durable receipt; complete binds native attributed Order; repeated compensation restores prior cart evidence without erasing a preexisting attempt.
+7. Reject invalid base64, spoofed type, path filename and files larger than5MiB; accept the exact5MiB boundary. Changed cart invalidates stale proof. Upload/approve evidence does not capture.
 
-```sh
-curl -fsS "$BASE_URL/store/bank-transfers/carts/$CART_ID/payment-session" -X POST -H "Authorization: Bearer $CUSTOMER_TOKEN" -H "x-publishable-api-key: $PUBLISHABLE_KEY" -H 'Content-Type: application/json' -d '{}'
-curl -fsS "$BASE_URL/store/carts/$CART_ID/complete" -X POST -H "Authorization: Bearer $CUSTOMER_TOKEN" -H "x-publishable-api-key: $PUBLISHABLE_KEY" -H 'Content-Type: application/json' -d '{}'
-curl -fsS "$BASE_URL/admin/bank-transfers/orders/$ORDER_ID/receipts" -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"amount":10,"reference":"SYNTHETIC-RECEIPT","idempotency_key":"example-receipt-1"}'
-```
-
-Set the example amount to the native order balance in major units. Repeat same receipt key and verify no duplicate capture. Try another Customer token and a company-bound order: both must be refused by personal endpoints. Changing cart amount/destination must invalidate prior proof. Remove disposable fixtures through native lifecycle/database teardown, retaining audit evidence as required.
-
-Do not use real customer data or treat a synthetic receipt as real settlement. Keep fixtures in an application-owned disposable environment. These instructions do not require the source monorepo.
-
-## Bank transfer setup
-
-![Bank transfer setup in the integrated Medusa Admin](images/admin.png)
-
-The merchant saved synthetic transfer instructions through the real Admin UI, reloaded them and restored the original settings. This page configures offline instructions; it does not connect to a bank or prove receipt of funds. Captured on Medusa 2.23.0 with synthetic data.
+Run the real applicable API/browser scenarios on disposable Factory data with exact package/archive/host/seed tuples. Source-level tests alone do not accept these runtime scenarios.

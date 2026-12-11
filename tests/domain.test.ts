@@ -13,101 +13,15 @@ import {
   bindCartBankIntent,
   compensateCartBankBinding,
   bankSettingsSchema,
+  getPersonalResource,
 } from "../src/lib/bank-transfer.ts";
 import { bankFulfillmentGate } from "../src/lib/fulfillment-gate.ts";
-function fixture() {
-  const tables: Record<string, any[]> = {
-    settings: [],
-    proofs: [],
-    submissions: [],
-    intents: [],
-    receipts: [],
-  };
-  let next = 0;
-  const order: any = {
-    id: "order",
-    customer_id: "alice",
-    status: "pending",
-    is_draft_order: false,
-    currency_code: "eur",
-    total: 100,
-    items: [{ id: "ol", quantity: 1, unit_price: 100 }],
-    payment_collections: [],
-  };
-  const cart: any = {
-    id: "cart",
-    customer_id: "alice",
-    currency_code: "eur",
-    total: 100,
-    items: [{ id: "cl", quantity: 1, unit_price: 100 }],
-    payment_collection: {
-      payment_sessions: [
-        {
-          provider_id: "pp_bank-transfer_bank",
-          amount: 100,
-          currency_code: "eur",
-        },
-      ],
-    },
-  };
-  const service: any = {};
-  for (const [name, table] of [
-    ["BankTransferSettings", "settings"],
-    ["BankTransferProofs", "proofs"],
-    ["BankTransferSubmissions", "submissions"],
-    ["BankTransferIntents", "intents"],
-    ["BankTransferReceipts", "receipts"],
-  ]) {
-    service["list" + name] = async (f: any = {}, c: any = {}) => {
-      let rows = tables[table].filter((row) =>
-        Object.entries(f).every(([k, v]) =>
-          Array.isArray(v) ? v.includes(row[k]) : row[k] === v,
-        ),
-      );
-      if (c.order?.created_at === "DESC") rows = rows.slice().reverse();
-      return c.take ? rows.slice(0, c.take) : rows;
-    };
-    service["create" + name] = async (v: any) => {
-      const row = { id: "r" + ++next, ...structuredClone(v) };
-      tables[table].push(row);
-      return row;
-    };
-    service["update" + name] = async (v: any) =>
-      Object.assign(
-        tables[table].find((r) => r.id === v.id),
-        structuredClone(v),
-      );
-    service["delete" + name] = async (id: string) => {
-      tables[table] = tables[table].filter((r) => r.id !== id);
-    };
-  }
-  const scope: any = {
-    resolve: (name: string) =>
-      (
-        ({
-          bank_transfer: service,
-          locking: { execute: async (_k: string, fn: any) => fn() },
-          query: {
-            graph: async (q: any) => ({
-              data:
-                q.entity === "order"
-                  ? [order]
-                  : q.entity === "cart"
-                    ? [cart]
-                    : [],
-            }),
-          },
-        }) as any
-      )[name],
-  };
-  return { scope, service, tables, order, cart };
-}
-const pdf = Buffer.from("%PDF-1.4\nProof only").toString("base64");
+import { fixture, pdf } from "./fixtures";
 test("generic settings have no company policy and required evidence remains private", async () => {
   const f = fixture();
   assert.deepEqual(await getBankSettings(f.scope), {
     enabled: true,
-    instructions: "",
+    instructions: "Account",
     proof_required: false,
   });
   assert.equal(
@@ -162,8 +76,7 @@ test("native captures and refunds determine funds; explicit paid release remains
     providers: ["pp_bank-transfer_bank"],
     policy: {
       acceptance: "customer",
-      release: "accepted",
-      term_release: "paid",
+      release: "funds",
     },
   });
   await completeBankSubmission(f.scope, "order");
@@ -265,7 +178,6 @@ test("business cart handling requires an explicit trusted policy; completed inte
   await prepareCartBankIntent(f.scope, f.cart, {
     acceptance: "merchant",
     release: "accepted",
-    term_release: "paid",
   });
   f.order.metadata = { b2b_context: { company_id: "A" } };
   assert.equal(await bindCartBankIntent(f.scope, "order", "cart"), null);
@@ -399,7 +311,10 @@ test("forged order metadata never skips the bank preparation gate", async () => 
   const f = fixture();
   await prepareCartBankIntent(f.scope, f.cart);
   await bindCartBankIntent(f.scope, "order", "cart");
-  assert.equal((await getBankTransferState(f.scope, "order"))?.preparation_allowed, false);
+  assert.equal(
+    (await getBankTransferState(f.scope, "order"))?.preparation_allowed,
+    false,
+  );
   // Admin-editable metadata claims a Company order; no Core attribution exists.
   f.order.metadata = { b2b_context: { company_id: "A", customer_id: "alice" } };
   const contexts: Record<string, any[]> = {};
@@ -429,7 +344,11 @@ test("forged order metadata never skips the bank preparation gate", async () => 
     "/admin/b2b/orders/order/fulfillments/ful_1/shipments",
   ];
   // Without Core, with Core alone, and with both adapters but no attribution.
-  for (const names of [[], ["b2b_core"], ["b2b_core", "b2b_company_payment_options"]]) {
+  for (const names of [
+    [],
+    ["b2b_core"],
+    ["b2b_core", "b2b_company_payment_options"],
+  ]) {
     installed.clear();
     names.forEach((name) => installed.add(name));
     for (const path of paths) await blocked(path);
@@ -438,7 +357,65 @@ test("forged order metadata never skips the bank preparation gate", async () => 
   contexts.order = [{ order_id: "order", company_id: "A" }];
   installed.delete("b2b_company_payment_options");
   for (const path of paths) await blocked(path);
-  // Attributed and adapter installed: the Company payment gate decides.
+  // Bank remains authoritative even if a legacy CPO adapter is installed.
   installed.add("b2b_company_payment_options");
-  for (const path of paths) assert.equal(await gate(path), true, path);
+  for (const path of paths) await blocked(path);
+});
+
+test("current provider activation gates new bank intent but preserves historical reading", async () => {
+  const f = fixture();
+  await saveBankSettings(
+    f.scope,
+    { enabled: true, instructions: "Account" },
+    "merchant",
+  );
+  const scope = {
+    resolve: (name: string) =>
+      name === "payment"
+        ? {
+            listPaymentProviders: async () => [
+              { id: "pp_bank-transfer_bank", is_enabled: false },
+            ],
+          }
+        : f.scope.resolve(name),
+  } as any;
+  await assert.rejects(prepareCartBankIntent(scope, f.cart), /unavailable/);
+  assert.equal(f.tables.intents.length, 0);
+});
+
+test("host access adapter revalidates business membership even when metadata is removed", async () => {
+  const f = fixture();
+  let calls = 0;
+  const scope = {
+    hasRegistration: (name: string) => name === "bankTransferAccess",
+    resolve: (name: string) =>
+      name === "bankTransferAccess"
+        ? {
+            assertResourceAccess: async () => {
+              calls++;
+              throw new Error("Buyer revoked");
+            },
+          }
+        : f.scope.resolve(name),
+  } as any;
+  await assert.rejects(
+    getPersonalResource(scope, "order", "order", "alice"),
+    /revoked/,
+  );
+  assert.equal(calls, 1);
+});
+
+test("foreign-customer proof uploads are denied through the domain interface", async () => {
+  const f = fixture();
+  await assert.rejects(
+    uploadBankProof(f.scope, {
+      resource_type: "order",
+      resource_id: "order",
+      customer_id: "bob",
+      filename: "proof.pdf",
+      content_base64: pdf,
+    }),
+    /owned|customer/,
+  );
+  assert.equal(f.tables.proofs.length, 0);
 });

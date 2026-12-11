@@ -1,10 +1,10 @@
-# Bank Transfer: scope and responsibilities
+# Overview
 
-> Historical edition: `@b2b/bank-transfer@0.2.0` for Medusa **2.23.0**. Executed component, archive-consumer, HTTP/SQL and browser scenarios and remaining qualification limits are recorded in the compatibility matrix. See [compatibility](compatibility.md) and [installation](installation.md). Historical 2.22.x evidence below remains tied to its original candidate.
+Independent offline bank transfer provider for Medusa2.23.1. Package candidate `@mantajs/bank-transfer@1.0.0` is not published or runtime-qualified yet.
+
+Customers receive merchant instructions and can upload private PDF/PNG/JPEG evidence. Merchants review evidence and record funds actually received as native payment captures. Uploading or accepting proof never captures payment. Partial receipts and retries use native amounts and durable idempotency keys.
+
+Works without Manta Core, Documents or Company Payment Options. Optional Manta Company integration uses a structural checkout extension and a host access adapter; no Core import or mandatory peer is present. No payment terms, schedules, bank API or automatic reconciliation.
 
 
-Record offline bank commitments, private payment evidence and merchant-attested receipts without connecting to a bank. This independent plugin needs neither Core nor Company Payment Options. A document, approval, authorization and actual receipt of funds are different facts.
-
-The buyer commits to an unpaid native order, uploads a private PDF/PNG/JPEG, and follows frozen receiving instructions/reference. The merchant reviews evidence and separately records actual receipts. Preparation can be blocked until acceptance or funds according to trusted policy. Company Payment Options adds business authorization, acceptance/release and installment allocation; generic personal endpoints refuse business resources. The provider does not collect buyer IBANs, reconcile bank statements or send transfers.
-
-See [use cases](use-cases.md) for supported/extension boundaries and [compatibility](compatibility.md) before adoption.
+Native authority owns payment collections, captures, refunds and Order totals. Bank owns receiving instruction snapshots, private proof, review and receipt retry records. Historical evidence is not erased when new checkout use is disabled.
