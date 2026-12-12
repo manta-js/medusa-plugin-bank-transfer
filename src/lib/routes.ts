@@ -200,9 +200,18 @@ export async function storePaymentSession(
   );
 }
 export async function adminList(req: MedusaRequest, res: MedusaResponse) {
-  const rows = await bankService(req.scope).listBankTransferSubmissions(
-    { committed: true },
-    { order: { created_at: "DESC" }, take: 100 },
+  const { limit, offset, status, order_id } = parse(
+    z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(20),
+      offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+      status: z.enum(["pending", "approved", "rejected"]).optional(),
+      order_id: z.string().trim().min(1).max(120).optional(),
+    }).strict(),
+    req.query ?? {},
+  );
+  const [rows, count] = await bankService(req.scope).listAndCountBankTransferSubmissions(
+    { committed: true, ...(status ? { status } : {}), ...(order_id ? { order_id } : {}) },
+    { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
   const projections = await getBankTransferProjections(
     req.scope,
@@ -213,6 +222,7 @@ export async function adminList(req: MedusaRequest, res: MedusaResponse) {
       const projection = projections.get(row.order_id)!;
       return { ...projection.state, order: projection.order };
     }),
+    count, limit, offset,
   });
 }
 export async function adminReview(req: MedusaRequest, res: MedusaResponse) {

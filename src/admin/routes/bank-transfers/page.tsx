@@ -7,20 +7,26 @@ import {
   Input,
   Label,
   Text,
+  Table,
 } from "@medusajs/ui";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, download, money, type Row } from "../../lib/api";
 const BankTransfers = () => {
   const [rows, setRows] = useState<Row[]>([]),
     [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<Row | null>(null),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [reason, setReason] = useState("");
   const [amount, setAmount] = useState(""),
     [reference, setReference] = useState("");
+  const pageSize = 20;
+  const [offset, setOffset] = useState(0),
+    [count, setCount] = useState(0),
+    [listLoading, setListLoading] = useState(true);
+  const listGeneration = useRef(0);
   const generation = useRef(0),
     receiptKey = useRef({ signature: "", key: "" });
   const base = (id = selectedId) =>
@@ -48,27 +54,40 @@ const BankTransfers = () => {
       if (version === generation.current) setLoading(false);
     }
   };
-  const refreshList = async (version = generation.current) => {
-    const data = await api("/admin/bank-transfers");
-    if (version === generation.current) setRows(data.bank_transfers || []);
-  };
+  const refreshList = useCallback(async () => {
+    const version = ++listGeneration.current;
+    setListLoading(true);
+    try {
+      const data = await api(`/admin/bank-transfers?limit=${pageSize}&offset=${offset}`);
+      if (version !== listGeneration.current) return;
+      const total = data.count ?? 0;
+      setCount(total);
+      // A deletion on the final page returns to the last existing page.
+      if (offset > 0 && offset >= total) {
+        setOffset(Math.max(0, Math.ceil(total / pageSize) - 1) * pageSize);
+        return;
+      }
+      setRows(data.bank_transfers || []);
+    } catch (e) {
+      if (version === listGeneration.current) setError((e as Error).message);
+    } finally {
+      if (version === listGeneration.current) setListLoading(false);
+    }
+  }, [offset]);
   useEffect(() => {
-    let active = true;
-    api("/admin/bank-transfers")
-      .then((r) => {
-        if (active) setRows(r.bank_transfers || []);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-      generation.current++;
-    };
-  }, []);
+    void refreshList();
+    return () => { listGeneration.current++; };
+  }, [refreshList]);
+  useEffect(() => () => { generation.current++; }, []);
+  const changePage = (nextOffset: number) => {
+    generation.current++;
+    setSelectedId("");
+    setDetail(null);
+    setLoading(false);
+    setError("");
+    setNotice("");
+    setOffset(nextOffset);
+  };
   const run = async (job: () => Promise<void>) => {
     if (busy) return;
     const version = generation.current,
@@ -107,10 +126,10 @@ const BankTransfers = () => {
           </div>
           <Button
             variant="secondary"
-            disabled={loading || busy}
+            disabled={loading || listLoading || busy}
             onClick={() => {
               setError("");
-              void refreshList().catch((e) => setError(e.message));
+              void refreshList();
             }}
           >
             Refresh bank transfers
@@ -126,9 +145,10 @@ const BankTransfers = () => {
       )}
       {notice && <Text role="status">{notice}</Text>}
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">
-        <Container className="flex min-w-0 flex-col gap-3">
+        <Container className="flex min-w-0 flex-col gap-3" aria-busy={listLoading}>
           <Heading level="h2">Orders</Heading>
-          {!rows.length && !loading ? (
+          {listLoading && <Text role="status">Loading bank transfers…</Text>}
+          {!rows.length && !listLoading ? (
             <Text>
               No bank transfers to track. Orders placed with the bank transfer
               provider will appear here.
@@ -138,7 +158,7 @@ const BankTransfers = () => {
               <button
                 key={row.order_id}
                 data-bank-order={row.order_id}
-                disabled={busy}
+                disabled={busy || listLoading}
                 className={`rounded-md border p-4 text-left ${selectedId === row.order_id ? "border-ui-border-interactive bg-ui-bg-subtle" : "border-ui-border-base"}`}
                 onClick={() => void choose(row.order_id)}
               >
@@ -155,6 +175,16 @@ const BankTransfers = () => {
               </button>
             ))
           )}
+          <Table.Pagination
+            count={count}
+            pageSize={pageSize}
+            pageIndex={offset / pageSize}
+            pageCount={Math.ceil(count / pageSize)}
+            canPreviousPage={offset > 0 && !listLoading && !busy}
+            canNextPage={offset + pageSize < count && !listLoading && !busy}
+            previousPage={() => changePage(Math.max(0, offset - pageSize))}
+            nextPage={() => changePage(offset + pageSize)}
+          />
         </Container>
         {selectedId ? (
           <Container
