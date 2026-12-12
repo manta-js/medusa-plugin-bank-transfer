@@ -2,10 +2,10 @@
 
 # Installation
 
-Candidate `@mantajs/bank-transfer@1.0.0` is unpublished. Install its qualified archive in an existing Medusa2.23.1 consumer; registry installation is documented only after an actual release. No Core package is required.
+Candidate `@mantajs/bank-transfer@1.0.1` is a local candidate with unverified public registry availability. Install its qualified archive in an existing Medusa2.23.1 consumer; registry installation is documented only after an actual release. No Core package is required.
 
 ```sh
-npm install --strict-peer-deps @mantajs/bank-transfer@1.0.0
+npm install --strict-peer-deps @mantajs/bank-transfer@1.0.1
 ```
 
 Keep the host database, HTTP secrets and CORS configuration. Configure a dedicated environment secret `BANK_TRANSFER_CONTEXT_SECRET` of at least32characters; API signer and provider read the SAME value. This is separate from the JWT secret. `BANK_TRANSFER_INSTRUCTIONS` contains the merchant's real receiving instructions; no fictitious account is seeded.

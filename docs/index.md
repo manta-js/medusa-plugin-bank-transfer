@@ -10,3 +10,4 @@
 - [Use Cases](use-cases.md)
 - [Compatibility](compatibility.md)
 - [Release](release.md)
+- [Changelog](../CHANGELOG.md)

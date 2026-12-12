@@ -14,6 +14,12 @@ All Store Bank endpoints require authenticated customer session/bearer and stand
 B2C completes through native POST `/store/carts/:id/complete` intercepted by standalone Bank workflow. B2B continues existing Core completion endpoint; host checkout lifecycle below is required for bank selection. Do not call the B2C completion API for a Company cart.
 
 
+## Merchant collection and native widget
+
+GET `/admin/bank-transfers?limit=20&offset=0` returns `{bank_transfers,count,limit,offset}`. Default limit is20, maximum100; offset is a nonnegative safe integer. Optional `status=pending|approved|rejected` and exact `order_id` filters are applied to committed submissions before the native count and page query. Ordering is creation date descending, then ID descending. Unknown query parameters and invalid bounds are refused. Each page projects only its orders. Existing merchant authentication and unscoped Order read permission remain required.
+
+The Admin collection uses native pagination controls. It reloads the current page after review/receipt and returns to the last existing page when a refresh finds that page empty. List pagination never records funds or changes proof state.
+
 ## Merchant/native widget
 
 GET `/admin/bank-transfers/orders/:order_id`; `/proof/:proof_id/download`; POST `/review` `{action:"approve"|"reject",reason?}`; POST `/receipts` `{amount:string|number,reference,idempotency_key}`.
