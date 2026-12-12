@@ -3,11 +3,11 @@
   "package": "@mantajs/bank-transfer",
   "version": "1.0.0",
   "docsRevision": 1,
-  "runtimeSource": "1e183e2f7b0041c015ad1fc3a35a7337bce1354c",
+  "runtimeSource": "53f36220642602dd39862cfdb3b518f1ef66cb8c",
   "medusaVersion": "2.23.1",
   "docsUrl": "https://mantajs.com/releases/bank-transfer/1.0.0/r1/docs/index.md",
   "canonicalDocsUrl": "https://docs.mantajs.com/releases/bank-transfer/1.0.0/r1/docs/index.md",
-  "distribution": "Unpublished launch candidate; immutable edition URL is reserved metadata, not proof of public availability.",
+  "distribution": "Release contents; public availability is verified separately by the registry and canonical documentation.",
   "qualification": "Pending final artifact reseal and matching native/browser/registry receipts. Historical evidence does not qualify this candidate.",
   "qualificationStatus": "pending-final-reseal",
   "npmAvailability": "unverified",
@@ -36,5 +36,6 @@
     "docs/use-cases.md": "f77fedff65513a5f2b15015e3d853b121634546c4e0a24ee7df805a4057cebc8",
     "llms.txt": "87e7256184dadb459866c892376cd32388fe9543ed7117907e6b0f4f66fa1a50",
     "package.json": "bde231177d54542b6049d9cf5c08dfeb17446fcbdb2c9da226243b653d2cabb0"
-  }
+  },
+  "npmAvailabilityScope": "Build-time value; public availability is verified separately by the registry and canonical documentation."
 }
