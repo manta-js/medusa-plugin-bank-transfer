@@ -59,6 +59,7 @@ export const BankTransferCheckout = model.define("bank_transfer_checkout", {
   generation: model.number().default(1),
   cart_id: model.text(),
   intent_id: model.text().nullable(),
+  payment_selection: model.json().nullable(),
   previous: model.json().nullable(),
   order_id: model.text().nullable(),
   status: model

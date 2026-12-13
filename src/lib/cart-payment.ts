@@ -23,6 +23,18 @@ export async function createBankCartPaymentSession(
 ) {
   let cart = await nativeCart(scope, input.cart_id);
   await assertBankResourceAccess(scope, "cart", cart, input.customer_id);
+  // This convenience endpoint cannot acquire Core's pre-PSP authorization.
+  // Persisted attribution is authoritative even when editable metadata is absent.
+  if (scope.hasRegistration?.("b2b_core")) {
+    const host = scope.resolve<any>("b2b_core");
+    if (typeof host.listCartContexts !== "function")
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Company payment attribution cannot be verified; use the Core Company payment endpoint");
+    const bindings = await host.listCartContexts({ cart_id: cart.id }, { take: 1 });
+    if (bindings.length)
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Company bank payment requires the Core Company payment endpoint");
+  }
+  if (cart.metadata?.b2b_context)
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Company bank payment requires the Core Company payment endpoint");
   assertCompanyBankLifecycle(scope, cart);
   if (cart.completed_at)
     throw new MedusaError(

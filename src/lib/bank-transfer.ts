@@ -10,6 +10,7 @@ import type BankTransferService from "../modules/bank-transfer/service";
 import { minor, major } from "./money";
 import { assertBankResourceAccess } from "./access";
 import { assertBankAvailable } from "./capabilities";
+import { assertBankPaymentSelection, type BankPaymentSelection } from "./payment-selection";
 
 export const bankSettingsSchema = z
   .object({
@@ -89,6 +90,8 @@ const orderFields = [
   "shipping_address.*",
   "billing_address.*",
   "payment_collections.payment_sessions.provider_id",
+  "payment_collections.id",
+  "payment_collections.payment_sessions.id",
   "payment_collections.payments.provider_id",
   "payment_collections.payments.captures.*",
   "payment_collections.payments.refunds.*",
@@ -685,13 +688,16 @@ export async function prepareCartBankIntent(
   scope: MedusaContainer,
   cart: any,
   policy?: Partial<BankPolicy>,
+  selection?: BankPaymentSelection,
 ) {
   if (cart.metadata?.b2b_context && !policy)
     denied("Use the company-scoped bank transfer API");
-  const sessions = (cart.payment_collection?.payment_sessions ?? []).filter(
+  const selected = selection !== undefined && await assertBankPaymentSelection(scope, cart, selection);
+  if (selection !== undefined && !selected) return null;
+  const sessions = (selected ? [] : cart.payment_collection?.payment_sessions ?? []).filter(
     (s: any) => isActiveBankSession(s),
   );
-  if (!sessions.length) return null;
+  if (!selected && !sessions.length) return null;
   const [prior] = await svc(scope).listBankTransferIntents({
     cart_id: cart.id,
   });

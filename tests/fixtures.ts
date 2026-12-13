@@ -54,6 +54,11 @@ export function fixture() {
     ["BankTransferReceipts", "receipts"],
     ["BankTransferCheckouts", "checkouts"],
   ]) {
+    service["retrieve" + name.slice(0, -1)] = async (id: string) => {
+      const row = tables[table].find((value) => value.id === id);
+      if (!row) throw new Error("Record not found");
+      return row;
+    };
     service["list" + name] = async (f: any = {}, c: any = {}) => {
       let rows = tables[table].filter((row) =>
         Object.entries(f).every(([k, v]) =>
