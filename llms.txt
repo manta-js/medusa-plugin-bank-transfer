@@ -1,3 +1,5 @@
 # Manta Bank Transfer
 
 Independent Medusa2.23.1 offline Bank provider candidate. Start at docs/index.md; installation docs/installation.md; API docs/api.md; Company integration docs/extensions.md; rights docs/security.md; runtime qualification docs/compatibility.md. Unpublished candidate. Uploading or accepting proof never records funds received. No Core/CPO dependency.
+
+- [Offline reference](docs/index.md)
