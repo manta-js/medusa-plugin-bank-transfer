@@ -26,6 +26,11 @@ test("server Bank selection prepares and persists the initial receipt before any
 test("foreign collection, disabled provider and Region mismatch refuse before durable Bank writes", async () => {
  for (const kind of ["foreign", "disabled", "region"]) { const f = selectedFixture(); if (kind === "disabled") f.disable(); if (kind === "region") f.removeRegion(); await assert.rejects(extension.prepareCheckout({ ...input, payment_selection: { ...input.payment_selection, payment_collection_id: kind === "foreign" ? "foreign" : "paycol" } }, { container: f.scope })); assert.equal(f.tables.checkouts.length, 0); assert.equal(f.tables.intents.length, 0); }
 });
+test("pre-PSP receipt cannot bind an unrelated Order or prepare a completed Cart", async () => {
+ const f = selectedFixture(), context = { container: f.scope }; const token = await extension.prepareCheckout(input, context); assert.ok(token); session(f); f.order.payment_collections = [];
+ await assert.rejects(extension.completeCheckout({ receipt: token, order_id: "order", idempotency_key: input.idempotency_key }, context), /Cart and Order/); assert.equal(f.tables.submissions.length, 0); assert.equal(f.tables.checkouts[0].status, "prepared");
+ const done = selectedFixture(); done.cart.completed_at = new Date(); await assert.rejects(extension.prepareCheckout(input, { container: done.scope }), /Completed Cart/); assert.equal(done.tables.checkouts.length, 0);
+});
 test("non-Bank server selection makes no Bank receipt even if an old active Bank session remains", async () => { const f = selectedFixture(); session(f); assert.equal(await extension.prepareCheckout({ ...input, payment_selection: { ...input.payment_selection, provider_id: "pp_system_default" } }, { container: f.scope }), undefined); assert.equal(f.tables.checkouts.length, 0); });
 test("pre-PSP selection preserves current access, settings and proof validation", async () => {
  const revoked = selectedFixture(); revoked.revoke(); await assert.rejects(extension.prepareCheckout(input, { container: revoked.scope }), /revoked/); assert.equal(revoked.tables.checkouts.length, 0);
