@@ -36,7 +36,7 @@
     "./AGENTS.md": "./AGENTS.md"
   },
   "scripts": {
-    "build": "medusa plugin:build",
+    "build": "medusa plugin:build && node build/copy-migration-assets.mts",
     "test:unit": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.admin.json",
     "test": "tsx --test tests/*.test.ts",
