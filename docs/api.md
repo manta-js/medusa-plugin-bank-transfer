@@ -2,11 +2,11 @@
 
 ## Storefront API shared by B2C/B2B
 
-All Store Bank endpoints require authenticated customer session/bearer and standard publishable key. B2B uses SAME paths; Company authorization comes from adapter, never a browser-only Company ID.
+All Store Bank endpoints require authenticated customer session/bearer and standard publishable key. Company reads/proofs use the same paths; authorization comes from the current host access adapter, never a browser-only Company ID. Company payment-session creation uses the Core Company gateway.
 
 - GET `/store/bank-transfer-settings`: `{bank_transfer_settings,bank_transfer_capability:{registered,enabled,configured,available,provider_ids}}`. Native GET `/store/payment-providers?region_id=...` filters Bank by real current native provider/settings/region state. Checkout selects Bank only if returned for cart region.
-- POST `/store/bank-transfers/carts/:cart_id/payment-session`, body `{provider_id:"pp_bank-transfer_bank"}`: returns `{session,cart}`; validates cart ownership/current Company access, real native provider enablement and region link, and signs server receiving instructions.
-- Native POST `/store/payment-collections/:id/payment-sessions` is also protected for bank IDs; bank context is generated server-side from current cart. Other payment providers retain native behavior.
+- POST `/store/bank-transfers/carts/:cart_id/payment-session`, body `{provider_id:"pp_bank-transfer_bank"}`: B2C only, returns `{session,cart}`; validates native customer ownership, real provider enablement and Region link, and signs server receiving instructions. A persisted Company binding or Company metadata is refused, including after editable metadata is removed. Use POST `/store/b2b/companies/:company_id/carts/:cart_id/payment-sessions` for Company checkout.
+- Native POST `/store/payment-collections/:id/payment-sessions` is also protected for bank IDs; bank context is generated server-side from current cart. Core1.2 additionally fences Company native payment methods using its durable pre-PSP authorization. Other standalone personal payment providers retain native behavior.
 - GET `/store/bank-transfers/carts/:cart_id` and `/orders/:order_id`: snapshots, private proof metadata and native paid/remaining state. Historical reads remain available after deactivation.
 - POST same resource `/proof`, body `{filename,content_base64}`: PDF/PNG/JPEG max5MiB checked by bytes; return `{proof}` metadata. Never capture. Current active provider required. First post-order proof is allowed; replacement after commitment requires merchant rejection.
 - GET same resource `/proof/:proof_id/download`: authenticated private bytes scoped to BOTH resource and proof ID, with current access revalidation and no-store/nosniff headers.

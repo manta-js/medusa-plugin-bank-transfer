@@ -1,6 +1,6 @@
 {
   "name": "@mantajs/bank-transfer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Independent offline bank transfer provider, private evidence and native receipt tracking for Medusa 2.23.1",
   "files": [
     ".medusa/server",
@@ -30,7 +30,10 @@
     "./lib/*": {
       "types": "./.medusa/server/src/lib/*.d.ts",
       "default": "./.medusa/server/src/lib/*.js"
-    }
+    },
+    "./docs/*": "./docs/*",
+    "./llms.txt": "./llms.txt",
+    "./AGENTS.md": "./AGENTS.md"
   },
   "scripts": {
     "build": "medusa plugin:build",
