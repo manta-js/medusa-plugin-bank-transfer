@@ -3,15 +3,14 @@
   "package": "@mantajs/bank-transfer",
   "version": "1.0.2",
   "docsRevision": 1,
-  "runtimeSource": "b61d871ca8958ca4845e762d345edfd8ce466b81",
+  "runtimeSource": "5ec863a2863e373b04428c36aa73821263a05a13",
   "medusaVersion": "2.23.1",
   "docsUrl": "https://mantajs.com/releases/bank-transfer/1.0.2/r1/docs/index.md",
   "canonicalDocsUrl": "https://docs.mantajs.com/releases/bank-transfer/1.0.2/r1/docs/index.md",
-  "distribution": "Local candidate contents only. No package publication, documentation deployment or complete runtime qualification is recorded by this manifest.",
-  "qualification": "Pre-PSP domain units/types/lint passed at0ae19bf. Exact1.0.2 build/archive/native PG and final Core composition are separate receipts; no historical archive is relabelled.",
-  "qualificationStatus": "pending-final-reseal",
+  "status": "candidate-not-published",
+  "distribution": "Sealed local candidate contents; npm and public documentation availability are verified separately.",
+  "qualificationStatus": "pending-integrated-release",
   "npmAvailability": "unverified",
-  "metadataOnlyDocumentationUpdate": false,
   "files": {
     "AGENTS.md": "0b76af63999baf12acedbf54b571cf054ca32a436668a80437d83b7d111cfb64",
     "CHANGELOG.md": "4a49a9903393ffd53f89dc2bded7f92ea763853e67716d6d7ee0394e21c649e3",
@@ -37,10 +36,7 @@
     "docs/release.md": "1ef3209bd18d7f7453c7267608158c4da745a156169be2440473d639975689a8",
     "docs/security.md": "5a538b9b48b2834d5ae1e6df98e21f15b8d777f7249c7afbadf8acd7a96efaea",
     "docs/use-cases.md": "f77fedff65513a5f2b15015e3d853b121634546c4e0a24ee7df805a4057cebc8",
-    "llms.txt": "87e7256184dadb459866c892376cd32388fe9543ed7117907e6b0f4f66fa1a50",
-    "package.json": "7f33c34349e2a98501bda66fbf371f32410de47709a60b5a61f58da9d78554ad"
-  },
-  "npmAvailabilityScope": "Unverified: this local manifest records no registry availability check.",
-  "documentationAvailability": "local-only; release URLs are intended identities, not evidence that these paths are deployed",
-  "runtimeSourceScope": "Source commit for the package runtime; metadata/document changes and final artifact digests are recorded separately."
+    "llms.txt": "67c21ba4de4b14152e67f60533bb1f7fb2f1840d883248afe0e475f308d8b9ff",
+    "package.json": "d768ef86eb85b004943083c69235b7abd7c9b8b8b7ce9c5d47d824855b82cf23"
+  }
 }
