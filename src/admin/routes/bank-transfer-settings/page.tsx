@@ -1,4 +1,12 @@
-import { Button, Container, Heading, Label, Text } from "@medusajs/ui";
+import {
+  Button,
+  Container,
+  Heading,
+  Label,
+  Switch,
+  Text,
+  Textarea,
+} from "@medusajs/ui";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 type Settings = {
@@ -26,7 +34,7 @@ const BankTransferSettings = () => {
     };
   }, []);
   return (
-    <Container className="flex flex-col gap-6 p-8">
+    <Container className="flex flex-col gap-6">
       <div>
         <Heading>Bank transfer</Heading>
         <Text>
@@ -71,35 +79,36 @@ const BankTransferSettings = () => {
             }
           }}
         >
-          <Label>
-            <input
+          <div className="flex items-center gap-x-2">
+            <Switch
               id="bank-transfer-enabled"
-              type="checkbox"
               checked={settings.enabled}
               disabled={busy}
-              onChange={(e) =>
-                setSettings({ ...settings, enabled: e.target.checked })
+              onCheckedChange={(checked) =>
+                setSettings({ ...settings, enabled: checked })
               }
-            />{" "}
-            Enable bank transfer
-          </Label>
-          <Label>
-            <input
+            />
+            <Label htmlFor="bank-transfer-enabled">Enable bank transfer</Label>
+          </div>
+          <div className="flex items-center gap-x-2">
+            <Switch
               id="bank-transfer-proof-required"
-              type="checkbox"
               checked={settings.proof_required}
               disabled={busy || !settings.enabled}
-              onChange={(e) =>
-                setSettings({ ...settings, proof_required: e.target.checked })
+              onCheckedChange={(checked) =>
+                setSettings({ ...settings, proof_required: checked })
               }
-            />{" "}
-            Require proof before customer confirmation
-          </Label>
-          <Label htmlFor="bank-transfer-instructions">
-            Transfer instructions and merchant bank details
-            <textarea
+            />
+            <Label htmlFor="bank-transfer-proof-required">
+              Require proof before customer confirmation
+            </Label>
+          </div>
+          <div className="flex flex-col gap-y-2">
+            <Label htmlFor="bank-transfer-instructions">
+              Transfer instructions and merchant bank details
+            </Label>
+            <Textarea
               id="bank-transfer-instructions"
-              className="w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-2 text-sm focus:outline focus:outline-2 focus:outline-ui-border-interactive"
               rows={6}
               maxLength={2000}
               disabled={busy}
@@ -108,7 +117,7 @@ const BankTransferSettings = () => {
                 setSettings({ ...settings, instructions: e.target.value })
               }
             />
-          </Label>
+          </div>
           <Text size="small">
             These are the receiving merchant's bank details. No customer bank
             details are requested. Submitted proof does not mean funds have been
