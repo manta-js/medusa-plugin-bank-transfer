@@ -2,31 +2,31 @@
   "schemaVersion": 1,
   "enabled": true,
   "repository": "manta-js/medusa-plugin-bank-transfer",
-  "releaseId": 481874966,
-  "releaseTag": "standalone-1.1.0-alpha.1",
-  "sourceCommit": "d04de7138ed6a7546fed4bcc562ace47441ca0ea",
+  "releaseId": 482325399,
+  "releaseTag": "standalone-1.1.0-alpha.2",
+  "sourceCommit": "b9e831a9e6f7b405245a0f59e82f52d30d13ba62",
   "qualification": {
-    "assetId": 880384378,
-    "sha256": "c12d6042d5b76fd300fdefd7f38936bcdb35f88cb4ca163caf4b70256578d32b"
+    "assetId": 881903733,
+    "sha256": "2b273b4c6284f26f3f431c228925ee7481d9973ca05a89308ae9a4aa4c3d50a7"
   },
   "documentation": {
-    "preparedAt": "2026-12-14T13:05:45+00:00",
-    "branch": "docs/suite-1.1.0-beta.1",
-    "baseCommit": "590eafb786c736de6d0bb624871c22e0e0006c16",
-    "coverageSha256": "26c798ce3c2fbe7f5c366ccc3aaecd4698612c4e02582e4621e9ff6fdfa56132",
-    "diffSha256": "8b1b413479aca6acd201c9b9d30248818369fe6675b9864fd4bf97bf34931b33",
+    "preparedAt": "2026-12-14T19:06:39+00:00",
+    "branch": "docs/beta1-alpha1-conformite-20261214",
+    "baseCommit": "1180b809683ef4317e2ccdd54c1e3b481344c5e0",
+    "coverageSha256": "b3f1fcc81234c30d683e05ee05e368bf9b3255430cb46a30b59d8bf90a9459de",
+    "diffSha256": "27b6e3cc7ac1989bc986a09e4fa24f892187a222cbd0bc9988fab94cf668d431",
     "owner": "manta-docs-owner"
   },
   "package": {
     "name": "@mantajs/bank-transfer",
-    "version": "1.1.0-alpha.1",
-    "sha256": "fa6d74042b66a7cb09cc224c4fc9a464b2cbee6b12fb9f6f6e7d4c2f364713e9",
-    "integrity": "sha512-C0TL6sgCT1ekBxKxLw/q1HC+ofowLHP1ngGk0BLu9Pav1WlKqSUih29+k6AnHUxSbjNAe6TNfCUz4NWmbgPLeg==",
-    "sourceCommit": "d04de7138ed6a7546fed4bcc562ace47441ca0ea",
-    "sourceTree": "a12fb07554b068657a8c9bc98274e610b8ee814a",
-    "filename": "mantajs-bank-transfer-1.1.0-alpha.1.tgz",
-    "assetId": 880377689,
-    "bytes": 164075,
+    "version": "1.1.0-alpha.2",
+    "sourceCommit": "b9e831a9e6f7b405245a0f59e82f52d30d13ba62",
+    "sourceTree": "ab3f46a494d4e490a306bc69dd9b29280b8040e6",
+    "filename": "mantajs-bank-transfer-1.1.0-alpha.2.tgz",
+    "assetId": 881845746,
+    "bytes": 164045,
+    "sha256": "64b41d1c9979d0492a7d743add989ddeceac8d50aa6629498fc2e5877461f14c",
+    "integrity": "sha512-9CnjoWPlJPD+DWDXfaiBcMyoALZll1UCOQR6mRl8Txh82P725Joc1alNDKSvWSEbeR+BQEOqKpcpKsGks0MK2w==",
     "tag": "alpha"
   }
 }
