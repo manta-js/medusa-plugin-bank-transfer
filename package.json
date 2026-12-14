@@ -1,6 +1,6 @@
 {
   "name": "@mantajs/bank-transfer",
-  "version": "1.0.2",
+  "version": "1.1.0-alpha.1",
   "description": "Independent offline bank transfer provider, private evidence and native receipt tracking for Medusa 2.23.1",
   "files": [
     ".medusa/server",
@@ -81,5 +81,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/manta-js/medusa-plugin-bank-transfer.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
   }
 }

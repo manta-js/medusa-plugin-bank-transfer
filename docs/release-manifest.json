@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "package": "@mantajs/bank-transfer",
-  "version": "1.0.2",
+  "version": "1.1.0-alpha.1",
   "docsRevision": 1,
   "runtimeSource": "5ec863a2863e373b04428c36aa73821263a05a13",
   "medusaVersion": "2.23.1",
-  "docsUrl": "https://mantajs.com/releases/bank-transfer/1.0.2/r1/docs/index.md",
-  "canonicalDocsUrl": "https://docs.mantajs.com/releases/bank-transfer/1.0.2/r1/docs/index.md",
-  "status": "candidate-not-published",
+  "docsUrl": "https://mantajs.com/releases/bank-transfer/1.1.0-alpha.1/r1/docs/index.md",
+  "canonicalDocsUrl": "https://docs.mantajs.com/releases/bank-transfer/1.1.0-alpha.1/r1/docs/index.md",
+  "status": "alpha-candidate-not-published",
   "distribution": "Sealed local candidate contents; npm and public documentation availability are verified separately.",
-  "qualificationStatus": "pending-integrated-release",
+  "qualificationStatus": "pending-alpha-distribution",
   "npmAvailability": "unverified",
   "files": {
     "AGENTS.md": "0b76af63999baf12acedbf54b571cf054ca32a436668a80437d83b7d111cfb64",
@@ -25,6 +25,7 @@
     "docs/history/release-manifest.1.0.0-pre-1.0.1.json": "0e574d533478d5632aba0e823a8d27e6ba875fc09eede75fff97746db9d54a5a",
     "docs/history/release-manifest.1.0.0-r1.json": "f84a4108ea645c55de3de78b26023c21e7652b0db46d789a3db372198640781e",
     "docs/history/release-manifest.1.0.1-pre-1.0.2.json": "732bb3992fb5c5a3f1951cfa3aa40af440c17c25239c8648abfedc81dae500ff",
+    "docs/history/release-manifest.1.0.2-r1.json": "63c6a44d2f7353c6d8a6ed881626cda67d7c25111aae453dca654aa8131c7fa5",
     "docs/history/release-manifest.medusa-2.23.0.json": "2befab8d3e54759e960bbfc72c325ea555752c143ef9590e87eb16cc59275ab0",
     "docs/images/admin.png": "26932b72a34834400b0e79aa66715991febeb071c881a060442eb983ddd555d6",
     "docs/index.md": "16013a97d5968b58b38f50a6f7b4f00111b9694f2b164df9b509c89cd2b7f078",
@@ -37,6 +38,6 @@
     "docs/security.md": "5a538b9b48b2834d5ae1e6df98e21f15b8d777f7249c7afbadf8acd7a96efaea",
     "docs/use-cases.md": "f77fedff65513a5f2b15015e3d853b121634546c4e0a24ee7df805a4057cebc8",
     "llms.txt": "67c21ba4de4b14152e67f60533bb1f7fb2f1840d883248afe0e475f308d8b9ff",
-    "package.json": "d768ef86eb85b004943083c69235b7abd7c9b8b8b7ce9c5d47d824855b82cf23"
+    "package.json": "cd0943de834365b800a7e213321d9af6c13bbb91e2f2681e4f5191c956be9026"
   }
 }
