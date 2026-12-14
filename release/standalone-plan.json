@@ -1,1 +1,32 @@
-{"schemaVersion":1,"enabled":false}
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "repository": "manta-js/medusa-plugin-bank-transfer",
+  "releaseId": 481874966,
+  "releaseTag": "standalone-1.1.0-alpha.1",
+  "sourceCommit": "d04de7138ed6a7546fed4bcc562ace47441ca0ea",
+  "qualification": {
+    "assetId": 880384378,
+    "sha256": "c12d6042d5b76fd300fdefd7f38936bcdb35f88cb4ca163caf4b70256578d32b"
+  },
+  "documentation": {
+    "preparedAt": "2026-12-14T13:05:45+00:00",
+    "branch": "docs/suite-1.1.0-beta.1",
+    "baseCommit": "590eafb786c736de6d0bb624871c22e0e0006c16",
+    "coverageSha256": "26c798ce3c2fbe7f5c366ccc3aaecd4698612c4e02582e4621e9ff6fdfa56132",
+    "diffSha256": "8b1b413479aca6acd201c9b9d30248818369fe6675b9864fd4bf97bf34931b33",
+    "owner": "manta-docs-owner"
+  },
+  "package": {
+    "name": "@mantajs/bank-transfer",
+    "version": "1.1.0-alpha.1",
+    "sha256": "fa6d74042b66a7cb09cc224c4fc9a464b2cbee6b12fb9f6f6e7d4c2f364713e9",
+    "integrity": "sha512-C0TL6sgCT1ekBxKxLw/q1HC+ofowLHP1ngGk0BLu9Pav1WlKqSUih29+k6AnHUxSbjNAe6TNfCUz4NWmbgPLeg==",
+    "sourceCommit": "d04de7138ed6a7546fed4bcc562ace47441ca0ea",
+    "sourceTree": "a12fb07554b068657a8c9bc98274e610b8ee814a",
+    "filename": "mantajs-bank-transfer-1.1.0-alpha.1.tgz",
+    "assetId": 880377689,
+    "bytes": 164075,
+    "tag": "alpha"
+  }
+}
