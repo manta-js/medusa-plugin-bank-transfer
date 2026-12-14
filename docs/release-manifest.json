@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "package": "@mantajs/bank-transfer",
-  "version": "1.1.0-alpha.2",
+  "version": "1.1.0-beta.1",
   "docsRevision": 1,
-  "runtimeSource": "4a5bf46159dd227022360d52f4604f2670f1dfd7",
+  "runtimeSource": "463cf0d3d4e95516bade4406c855a623ff856992",
   "medusaVersion": "2.23.1",
-  "docsUrl": "https://mantajs.com/releases/bank-transfer/1.1.0-alpha.2/r1/docs/index.md",
-  "canonicalDocsUrl": "https://docs.mantajs.com/releases/bank-transfer/1.1.0-alpha.2/r1/docs/index.md",
+  "docsUrl": "https://mantajs.com/releases/bank-transfer/1.1.0-beta.1/r1/docs/index.md",
+  "canonicalDocsUrl": "https://docs.mantajs.com/releases/bank-transfer/1.1.0-beta.1/r1/docs/index.md",
   "status": "candidate-not-published",
   "distribution": "Sealed local candidate contents; npm and public documentation availability are verified separately.",
   "qualificationStatus": "pending-integrated-release",
@@ -38,6 +38,6 @@
     "docs/security.md": "5a538b9b48b2834d5ae1e6df98e21f15b8d777f7249c7afbadf8acd7a96efaea",
     "docs/use-cases.md": "f77fedff65513a5f2b15015e3d853b121634546c4e0a24ee7df805a4057cebc8",
     "llms.txt": "67c21ba4de4b14152e67f60533bb1f7fb2f1840d883248afe0e475f308d8b9ff",
-    "package.json": "c9698af5cebebef3742d263cd3da0c37bf38563c91a6f1048b8b513fcb71b009"
+    "package.json": "26b4e4169ff49e60660dbb8749df44d4c1ca5d024af4fd5c3a156c84ee01ee47"
   }
 }
