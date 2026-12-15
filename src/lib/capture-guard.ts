@@ -3,6 +3,16 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import { bankService, isBankProvider, nativeOrder } from "./bank-transfer";
 import { minor } from "./money";
 const installed = Symbol.for("mantajs.bank.offline.capture.bounds.v1");
+export async function repairOrderCaptureTransactions(scope:MedusaContainer,orderId:string,currency:string,collections:any[]) {
+  const captures=new Map<string,any>();
+  for(const collection of collections)for(const payment of collection.payments??[])for(const capture of payment.captures??[])captures.set(capture.id,capture);
+  if(!captures.size)return;
+  const orders=scope.resolve(Modules.ORDER);
+  const existing=await orders.listOrderTransactions({order_id:orderId,reference:"capture",reference_id:[...captures.keys()]},{take:captures.size,select:["reference_id"]});
+  const seen=new Set(existing.map(t=>t.reference_id));
+  const missing=[...captures.values()].filter(c=>!seen.has(c.id)).map(c=>({order_id:orderId,reference:"capture",reference_id:c.id,amount:c.raw_amount??c.amount,currency_code:currency}));
+  if(missing.length)await orders.addOrderTransactions(missing);
+}
 /** Provider capture inputs lack amount. Bound the native service call instead,
  * using root Query and durable native Order links, never request metadata. */
 export function installBankCaptureGuard(scope: MedusaContainer) {
@@ -21,6 +31,9 @@ export function installBankCaptureGuard(scope: MedusaContainer) {
     if(!linkedBank&&!submission) return original.call(this,input,...rest);
     return scope.resolve(Modules.LOCKING).execute(`bank-native-capture:${orderId}`,async()=>{
       const current=await nativeOrder(scope,orderId);
+      // A prior capture can survive process loss before the workflow's Order step.
+      // Repair its own amount before another workflow sees the old capture array.
+      await repairOrderCaptureTransactions(scope,orderId,current.currency_code,current.payment_collections??[]);
       const ids=new Set<string>();let totalCaptured=0n;
       for(const c of current.payment_collections??[])for(const p of c.payments??[])for(const capture of p.captures??[])if(!ids.has(capture.id)){ids.add(capture.id);totalCaptured+=minor(capture.amount,current.currency_code,true);}
       // Refunds are separate external events, not permission to collect again.

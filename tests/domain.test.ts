@@ -434,3 +434,10 @@ test("shared public state exposes native facts and receipt reference without pay
  f.tables.receipts.push({id:"receipt",order_id:"order",reference:"statement",amount:40,payment_collection_id:"pc",payment_id:"pay",capture_id:"cap",status:"recorded",request_key:"PRIVATE_KEY",recorded_by:"PRIVATE_ACTOR",capture_baseline:{ids:[]}});
  const state=await getBankTransferState(f.scope,"order");const text=JSON.stringify(state);assert(!text.includes("SECRET"));assert(!text.includes("PRIVATE"));assert.equal(state?.receipts[0].reference,"statement");assert.equal(state?.payment_collections[0].payments[0].captures[0].amount,40);
 });
+
+test("Bank funds exclude another provider; historical receipt links remain Bank-attributed without rewriting provider",async()=>{
+ const f=fixture();await prepareBankSubmission(f.scope,{order_id:"order",customer_id:"alice",providers:["pp_bank-transfer_bank"]});await completeBankSubmission(f.scope,"order");
+ f.order.payment_collections=[{id:"pc_bank",amount:50,currency_code:"eur",status:"authorized",payments:[{id:"bank",provider_id:"pp_bank-transfer_bank",amount:50,captures:[],refunds:[]}]},{id:"pc_other",amount:50,payments:[{id:"stripe",provider_id:"pp_stripe_stripe",amount:50,captures:[{id:"stripe_cap",amount:50}],refunds:[]}]}];
+ let state=await getBankTransferState(f.scope,"order");assert.equal(state?.totals.captured,50);assert.equal(state?.bank_totals.captured,0);assert.equal(state?.bank_totals.remaining,50);
+ f.order.payment_collections[1].payments[0].provider_id="pp_system_default";f.tables.receipts.push({id:"legacy",order_id:"order",payment_id:"stripe",amount:50,status:"recorded"});state=await getBankTransferState(f.scope,"order");assert.equal(state?.bank_totals.captured,50);assert.equal(state?.payment_collections[1].payments[0].provider_id,"pp_system_default");
+});

@@ -39,8 +39,8 @@ export const bankSnapshotSchema = z.preprocess((value) => {
   return term_release === "paid" ? { ...snapshot, release: "funds" } : snapshot;
 }, bankSnapshotFields);
 export type BankSnapshot = z.infer<typeof bankSnapshotSchema>;
-export const isBankProvider = (id: string) =>
-  id.startsWith("pp_bank-transfer_");
+export const isBankProvider = (id: unknown) =>
+  typeof id === "string" && id.startsWith("pp_bank-transfer_");
 export const isActiveBankSession = (session: {
   provider_id: string;
   status?: string;
@@ -99,6 +99,7 @@ const orderFields = [
   "payment_collections.captured_amount",
   "payment_collections.refunded_amount",
   "payment_collections.payment_sessions.status",
+  "payment_collections.payment_sessions.amount",
   "payment_collections.payments.id",
   "payment_collections.payments.amount",
   "payment_collections.payments.canceled_at",
@@ -550,6 +551,7 @@ export async function getBankTransferState(
     s,
     await nativeOrder(scope, orderId),
     await getBankProof(scope, orderId),
+    receipts,
   ), receipts:receipts.map(publicReceipt) };
 
 }
@@ -558,6 +560,7 @@ function projectBankState(
   s: any,
   native: any,
   proof: ReturnType<typeof publicProof>,
+  receipts: any[] = [],
 ) {
   const settings = bankSnapshotSchema.parse(s.settings);
   const currency = native.currency_code;
@@ -580,6 +583,24 @@ function projectBankState(
           refunded += amount;
         }
     }
+  const legacyPayments=new Set(receipts.map(r=>r.payment_id).filter(Boolean));
+  const bankSeen=new Set<string>();let bankCaptured=0n,bankRefunded=0n,bankCapacity=0n;
+  for(const collection of native.payment_collections??[]) {
+    const payments=(collection.payments??[]).filter((p:any)=>isBankProvider(p.provider_id)||legacyPayments.has(p.id));
+    for(const payment of payments) {
+      let capturedForPayment=0n;
+      for(const capture of payment.captures??[]) {
+        capturedForPayment+=minor(capture.amount,currency,true);
+        if(!bankSeen.has(capture.id)){bankSeen.add(capture.id);bankCaptured+=minor(capture.amount,currency,true);}
+      }
+      for(const refund of payment.refunds??[])if(!bankSeen.has(refund.id)){bankSeen.add(refund.id);bankRefunded+=minor(refund.amount,currency,true);}
+      if(!payment.canceled_at && collection.status!=="canceled") {
+        const remaining=minor(payment.amount??0,currency,true)-capturedForPayment;
+        if(remaining>0n)bankCapacity+=remaining;
+      }
+    }
+    if(!payments.length && collection.status!=="canceled" && collection.payment_sessions?.some((session:any)=>isBankProvider(session.provider_id)&&session.status!=="canceled"))bankCapacity+=minor(collection.amount??0,currency,true);
+  }
   const total = minor(native.total, currency, true),
     paid = received > 0n ? received : 0n;
   const funds = paid >= total;
@@ -610,6 +631,11 @@ function projectBankState(
     order_id: orderId,
     customer_id: s.customer_id,
     payment_collections: publicCollections(native.payment_collections ?? []),
+    bank_totals: {
+      captured:major(bankCaptured,currency),refunded:major(bankRefunded,currency),
+      paid:major(bankCaptured>bankRefunded?bankCaptured-bankRefunded:0n,currency),
+      remaining:major(total>captured?(bankCapacity<total-captured?bankCapacity:total-captured):0n,currency),currency_code:currency,
+    },
     totals: {
       total: major(total, currency),
       captured: major(captured, currency),
@@ -691,7 +717,7 @@ export async function getBankTransferProjections(
     const chosenProof = row?.proof_id
       ? publicProof(pinnedProof?.resource_id === id ? pinnedProof : null)
       : (latest.get(id) ?? null);
-    const state = row ? {...projectBankState(id, row, order, chosenProof), receipts:receipts.filter(r=>r.order_id===id).map(publicReceipt)} : null;
+    const state = row ? {...projectBankState(id, row, order, chosenProof,receipts.filter(r=>r.order_id===id)), receipts:receipts.filter(r=>r.order_id===id).map(publicReceipt)} : null;
     const proof = state?.proof ?? latest.get(id);
     result.set(id, {
       state,

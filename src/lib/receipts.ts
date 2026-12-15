@@ -20,7 +20,7 @@ export async function recordBankReceipt(scope: MedusaContainer, input: {
     if (!state?.committed) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This order has no bank transfer commitment");
     const service = bankService(scope), amountMinor = minor(input.amount, order.currency_code);
     let [receipt] = await service.listBankTransferReceipts({request_key: `${input.order_id}:${input.idempotency_key}`});
-    if (receipt && (minor(receipt.amount,order.currency_code)!==amountMinor || receipt.reference!==input.reference || receipt.order_id!==input.order_id || (input.payment_collection_id && receipt.payment_collection_id!==input.payment_collection_id))) invalid("Receipt idempotency key was reused for different funds or collection");
+    if (receipt && (minor(receipt.amount,order.currency_code)!==amountMinor || receipt.reference!==input.reference || receipt.order_id!==input.order_id || (receipt.status === "recorded" && input.capture_id && receipt.capture_id && receipt.capture_id!==input.capture_id) || (input.payment_collection_id && receipt.payment_collection_id!==input.payment_collection_id))) invalid("Receipt idempotency key was reused for different funds or collection");
     if (receipt?.status === "recorded") return {receipt, bank_transfer: state};
     const full = await nativeOrder(scope,input.order_id);
     const targetId = receipt?.payment_collection_id ?? input.payment_collection_id;
@@ -39,14 +39,19 @@ export async function recordBankReceipt(scope: MedusaContainer, input: {
       payment = await scope.resolve(Modules.PAYMENT).authorizePaymentSession(sessions[0].id, {});
     }
     const captures: any[] = payment.captures ?? [];
-    let capture = (receipt?.capture_id ?? input.capture_id) && captures.find((c: any) => c.id===(receipt?.capture_id ?? input.capture_id));
+    const pinnedCapture=receipt?.capture_id && captures.find((c:any)=>c.id===receipt.capture_id);
+    let capture = pinnedCapture || (input.capture_id && captures.find((c:any)=>c.id===input.capture_id));
     if (input.capture_id) {
-      if (!capture || (receipt?.capture_id && receipt.capture_id!==input.capture_id)) invalid("Selected capture does not belong to this receipt's Bank payment");
+      if (!capture || (pinnedCapture && pinnedCapture.id!==input.capture_id)) invalid("Selected capture does not belong to this receipt's Bank payment");
+      if(receipt?.capture_id && receipt.capture_id!==input.capture_id) {
+        const old=await scope.resolve(Modules.PAYMENT).listCaptures({id:receipt.capture_id});
+        if(old.length) invalid("The original native capture still exists; it cannot be replaced");
+      }
       const claimed = await service.listBankTransferReceipts({capture_id:input.capture_id});
       if (claimed.some(r=>r.id!==receipt?.id)) invalid("Native capture is already linked to another receipt");
       if(minor(capture.amount,order.currency_code,true)!==amountMinor) invalid("Native capture amount differs from this receipt");
       if(!receipt) receipt=await service.createBankTransferReceipts({order_id:input.order_id,request_key:`${input.order_id}:${input.idempotency_key}`,amount:major(amountMinor,order.currency_code),currency_code:order.currency_code,reference:input.reference,recorded_by:input.actor_id,status:"pending",payment_collection_id:collection.id,payment_id:payment.id,capture_id:input.capture_id});
-      else if(!receipt.capture_id) receipt=await service.updateBankTransferReceipts({id:receipt.id,capture_id:input.capture_id});
+      else if(receipt.capture_id!==input.capture_id) receipt=await service.updateBankTransferReceipts({id:receipt.id,capture_id:input.capture_id});
     }
     if (receipt?.capture_id && !capture) uncertain();
     if (!capture && receipt?.capture_baseline) {
