@@ -6,7 +6,7 @@ import os from "node:os";
 import { build } from "vite";
 import { chromium } from "playwright";
 const output=await mkdtemp(path.join(os.tmpdir(),'bank-admin-drawer-'));let origin,source,css;
-let paid=0,status='pending',receipts=[],calls=[],captures=[],orderTotal=120,otherPaid=0,multiple=false,proofBytes=Buffer.alloc(0);
+let paid=0,status='pending',receipts=[],calls=[],captures=[],orderTotal=120,otherPaid=0,multiple=false,proofBytes=Buffer.alloc(0),expectedPrefix='/admin/bank-transfers';
 const collections=()=>[{id:'paycol_bank',amount:multiple?100:120,currency_code:'eur',status:paid===(multiple?100:120)?'completed':'authorized',authorized_amount:multiple?100:120,captured_amount:paid,refunded_amount:0,payment_sessions:[{id:'payses_bank',provider_id:'pp_bank-transfer_default',status:'authorized'}],payments:[{id:'pay_bank',provider_id:'pp_bank-transfer_default',amount:multiple?100:120,canceled_at:null,captures:captures.filter(c=>c.collection==='paycol_bank').map(c=>({id:c.id,amount:c.amount,created_at:c.created_at})),refunds:[]}]} ,...(multiple?[{id:'paycol_second',amount:100,currency_code:'eur',status:'authorized',authorized_amount:100,captured_amount:0,refunded_amount:0,payment_sessions:[{id:'session_second',provider_id:'pp_bank-transfer_default',status:'authorized'}],payments:[{id:'pay_second',provider_id:'pp_bank-transfer_default',amount:100,canceled_at:null,captures:[],refunds:[]}]}]:[])];
 const order=()=>({id:'order_41',display_id:41,total:orderTotal,currency_code:'eur',status:'pending',is_draft_order:false,billing_address:{company:'Atelier Fixture'}});
 const state=()=>({order_id:'order_41',committed:true,status,reference:'BANK-41',proof:{id:'proof_1'},totals:{total:orderTotal,paid:paid+otherPaid,captured:paid+otherPaid,refunded:0,remaining:orderTotal-paid-otherPaid,currency_code:'eur'},bank_totals:{paid,captured:paid,refunded:0,remaining:Math.max(0,Math.min(orderTotal-paid-otherPaid,(multiple?200:120)-paid)),currency_code:'eur'},receipts,payment_collections:collections()});
@@ -15,7 +15,7 @@ const apiServer=http.createServer(async(req,res)=>{
  if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
  const jwt=req.headers.authorization==='Bearer fixture-jwt',session=!!req.headers.cookie?.includes('bank_session=fixture-session');calls.push({path:req.url,method:req.method,jwt,session});
  res.setHeader('content-type','application/json');if(!jwt&&!session){res.writeHead(401);res.end('{"message":"Authentication required"}');return;}
- const base=req.url.split('?')[0];if(base.endsWith('/download')){res.setHeader('content-type','image/png');res.end(proofBytes);return;}
+ const base=req.url.split('?')[0];if(!base.startsWith(expectedPrefix)){res.writeHead(404);res.end('{"message":"Opposite commerce scope"}');return;}if(base.endsWith('/download')){res.setHeader('content-type','image/png');res.end(proofBytes);return;}
  let body='';for await(const chunk of req)body+=chunk;
  if(req.method==='POST'){
   const data=JSON.parse(body||'{}');
@@ -33,7 +33,7 @@ const browser=await chromium.launch({executablePath:process.env.BANK_TEST_CHROME
 try{
  const canvasPage=await browser.newPage();proofBytes=Buffer.from((await canvasPage.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=160;const c=canvas.getContext('2d');c.fillStyle='#e6f4ff';c.fillRect(0,0,640,160);c.fillStyle='#164e63';c.font='24px sans-serif';c.fillText('Bank transfer proof - HTTP fixture',24,56);c.font='18px sans-serif';c.fillText('Reference BANK-41 / no real funds',24,104);return canvas.toDataURL('image/png');})).split(',')[1],'base64');await canvasPage.close();
  for(const auth of ['jwt','session'])for(const scope of ['personal','company']){
-  paid=0;status='pending';receipts=[];calls=[];captures=[];orderTotal=120;otherPaid=0;multiple=false;
+  paid=0;status='pending';receipts=[];calls=[];captures=[];orderTotal=120;otherPaid=0;multiple=false;expectedPrefix=scope==='company'?'/admin/b2b/bank-transfers':'/admin/bank-transfers';
   const context=await browser.newContext({viewport:{width:1280,height:800}});await context.addInitScript(mode=>{if(window.top!==window)return;window.BANK_TEST_AUTH=mode;localStorage.setItem('bank-test-token','fixture-jwt');},auth);
   if(auth==='session')await context.addCookies([{name:'bank_session',value:'fixture-session',url:apiUrl}]);
   const page=await context.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.log('PAGEERROR',error.stack);});page.on('console',message=>{if(message.type()==='error')console.log('CONSOLE',message.text());});await page.goto(`${origin}?scope=${scope}`);
@@ -52,10 +52,10 @@ try{
   await page.getByRole('button',{name:'Toggle embedding',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('[data-bank-transfer-order-widget]').length===1&&!document.querySelector('[data-bank-payment-embedding]'));await page.getByRole('button',{name:'Manage bank transfer',exact:true}).click();
   await page.getByRole('button',{name:'Record received funds',exact:true}).click();await page.getByLabel('Amount received').fill('10');await page.getByLabel('Transfer reference',{exact:true}).fill('BANK-RECEIPT-2');await page.locator('[data-bank-receipt-form]').getByRole('button',{name:'Record received funds',exact:true}).click();await page.getByText('BANK-RECEIPT-2',{exact:true}).waitFor();
   await page.waitForFunction(()=>window.bankCacheSnapshot().detail&&window.bankCacheSnapshot().preview);assert.equal(await page.evaluate(()=>window.bankCacheSnapshot().other),false,'standalone refresh does not invalidate another order');
-  await context.close();console.log(`${auth}/${scope}: native list row+link→Drawer, proof approval≠funds, preview/download, receipt native collection/history, embedded/fallback passed`);
+  assert.equal(calls.every(call=>call.path.startsWith(expectedPrefix)),true,'embedded and fallback use the same fixed scope');await context.close();console.log(`${auth}/${scope}: native list row+link→Drawer, proof approval≠funds, preview/download, receipt native collection/history, embedded/fallback passed`);
  }
 
- orderTotal=200;paid=0;otherPaid=0;receipts=[];captures=[];calls=[];multiple=true;status='pending';
+ expectedPrefix='/admin/b2b/bank-transfers';orderTotal=200;paid=0;otherPaid=0;receipts=[];captures=[];calls=[];multiple=true;status='pending';
  const extra=await browser.newContext();await extra.addInitScript(()=>{if(window.top!==window)return;window.BANK_TEST_AUTH='jwt';localStorage.setItem('bank-test-token','fixture-jwt');});const page=await extra.newPage();page.setDefaultTimeout(10000);await page.goto(`${origin}?scope=company`);await page.getByRole('button',{name:'#41',exact:true}).click();await page.locator('[data-bank-transfer-detail]').waitFor();
  for(const [amount,reference,expected] of [['30','MULTI-30','100.00'],['70','MULTI-70','70.00']]){
   await page.getByRole('button',{name:'Record received funds',exact:true}).click();assert.equal(await page.getByLabel('Amount received').inputValue(),'','multiple collections require a choice');await page.getByRole('combobox').click();await page.getByRole('option').filter({hasText:/^paycol_bank/}).click();assert.equal(await page.getByLabel('Amount received').inputValue(),expected);await page.getByLabel('Amount received').fill(amount);await page.getByLabel('Transfer reference',{exact:true}).fill(reference);await page.locator('[data-bank-receipt-form]').getByRole('button',{name:'Record received funds',exact:true}).click();await page.getByText(reference,{exact:true}).waitFor();
