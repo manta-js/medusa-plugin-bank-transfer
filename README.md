@@ -2,7 +2,7 @@
 
 [Coordinated Beta features and migration limits](docs/beta-1.md)
 
-Independent offline bank transfer provider for Medusa2.23.1. Package candidate `@mantajs/bank-transfer@1.1.0-beta.1` is local; public registry availability and final runtime qualification are unverified.
+Independent offline bank transfer provider for Medusa2.23.1. Package candidate `@mantajs/bank-transfer@1.1.0-alpha.3` is local; public registry availability and final runtime qualification are unverified.
 
 Choosing Bank transfer creates a native Bank payment authorization. Authorization means an offline payment commitment, not received funds. Customers receive merchant instructions and can upload private PDF/PNG/JPEG evidence. Merchants review evidence and record funds actually received as native payment captures. Uploading or accepting proof never captures payment. Partial receipts and retries use native amounts and durable idempotency keys.
 
