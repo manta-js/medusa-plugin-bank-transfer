@@ -145,10 +145,10 @@ const BankTransfers = () => {
     helper.display({ id: "customer", header: "Customer", cell: ({ row }) => bankTransferRow(row.original).customer }),
     helper.display({ id: "proof", header: "Proof review", cell: ({ row }) => <Badge size="2xsmall" color={row.original.proof && row.original.status === "approved" ? "green" : row.original.status === "rejected" ? "red" : "grey"}>{bankTransferRow(row.original).proof}</Badge> }),
     helper.display({ id: "funds", header: "Funds", cell: ({ row }) => <Badge size="2xsmall" color={bankTransferRow(row.original).funds === "Received" ? "green" : "grey"}>{bankTransferRow(row.original).funds}</Badge> }),
-    helper.display({ id: "expected", header: "Expected", align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
-    helper.display({ id: "received", header: "Received", align: "right", cell: ({ row }) => money(row.original.totals?.captured, row.original.order?.currency_code) }),
-    helper.display({ id: "refunded", header: "Refunded", align: "right", cell: ({ row }) => money(row.original.totals?.refunded, row.original.order?.currency_code) }),
-    helper.display({ id: "remaining", header: "Remaining", align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
+    helper.accessor(row => row.totals?.total ?? row.order?.total, { id: "expected", header: "Expected", align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
+    helper.accessor(row => row.totals?.captured, { id: "received", header: "Received", align: "right", cell: ({ row }) => money(row.original.totals?.captured, row.original.order?.currency_code) }),
+    helper.accessor(row => row.totals?.refunded, { id: "refunded", header: "Refunded", align: "right", cell: ({ row }) => money(row.original.totals?.refunded, row.original.order?.currency_code) }),
+    helper.accessor(row => row.totals?.remaining, { id: "remaining", header: "Remaining", align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
   ];
   const table = useDataTable({
     columns, data: rows, rowCount: count, getRowId: row => row.order_id,
