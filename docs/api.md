@@ -52,3 +52,9 @@ zero); `remaining` keeps its existing calculation. These additive fields do not
 change receipt creation, release policies or fulfillment authorization. The
 tracking table distinguishes full/partial refunds from awaiting funds and keeps
 native Order cancellation separate from evidence review and received amounts.
+
+The Admin tracking collection uses the public Medusa UI DataTable, with native
+pagination and a Toolbar/FilterBar. **Add filter → Review status** opens the
+native radio editor; clearing the filter restores the unfiltered server list.
+Changing a page or filter clears the selected detail. No local page-only filter
+or additional payment endpoint is introduced.

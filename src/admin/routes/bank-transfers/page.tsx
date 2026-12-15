@@ -1,5 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { CreditCard } from "@medusajs/icons";
+import { bankReviewStatus } from "../../lib/bank-table-state";
+import { TableFilterMenu } from "../../lib/table-filter-menu";
 import { bankTransferRow } from "../../lib/bank-transfer-row";
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import {
@@ -10,11 +12,14 @@ import {
   Input,
   Label,
   Text,
-  Table,
-  Select,
+  DataTable,
+  useDataTable,
+  createDataTableColumnHelper,
+  type DataTableFilteringState,
 } from "@medusajs/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, download, money, type Row } from "../../lib/api";
+const helper = createDataTableColumnHelper<Row>();
 const BankTransfers = () => {
   const [search] = useSearchParams();
   const companyContext = search.get("context") === "company";
@@ -28,7 +33,8 @@ const BankTransfers = () => {
     [reason, setReason] = useState("");
   const [amount, setAmount] = useState(""),
     [reference, setReference] = useState("");
-  const [reviewStatus, setReviewStatus] = useState("all");
+  const [filtering, setFiltering] = useState<DataTableFilteringState>({});
+  const reviewStatus = bankReviewStatus(filtering);
   const pageSize = 20;
   const [offset, setOffset] = useState(0),
     [count, setCount] = useState(0),
@@ -130,6 +136,39 @@ const BankTransfers = () => {
       if (version === generation.current) setBusy(false);
     }
   };
+  const columns = [
+    helper.display({ id: "order", header: "Order", cell: ({ row }) => {
+      const original = row.original;
+      const display = bankTransferRow(original);
+      return <><button className="font-medium text-ui-fg-interactive hover:underline" disabled={busy || listLoading} aria-expanded={selectedId === original.order_id} onClick={() => void choose(original.order_id)}>#{original.order?.display_id || original.order_id.slice(-8)}</button>{display.orderStatus && <Badge className="ml-2" size="2xsmall" color="red">{display.orderStatus}</Badge>}</>;
+    }}),
+    helper.display({ id: "customer", header: "Customer", cell: ({ row }) => bankTransferRow(row.original).customer }),
+    helper.display({ id: "proof", header: "Proof review", cell: ({ row }) => <Badge size="2xsmall" color={row.original.proof && row.original.status === "approved" ? "green" : row.original.status === "rejected" ? "red" : "grey"}>{bankTransferRow(row.original).proof}</Badge> }),
+    helper.display({ id: "funds", header: "Funds", cell: ({ row }) => <Badge size="2xsmall" color={bankTransferRow(row.original).funds === "Received" ? "green" : "grey"}>{bankTransferRow(row.original).funds}</Badge> }),
+    helper.display({ id: "expected", header: "Expected", align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
+    helper.display({ id: "received", header: "Received", align: "right", cell: ({ row }) => money(row.original.totals?.captured, row.original.order?.currency_code) }),
+    helper.display({ id: "refunded", header: "Refunded", align: "right", cell: ({ row }) => money(row.original.totals?.refunded, row.original.order?.currency_code) }),
+    helper.display({ id: "remaining", header: "Remaining", align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
+  ];
+  const table = useDataTable({
+    columns, data: rows, rowCount: count, getRowId: row => row.order_id,
+    isLoading: listLoading || busy, autoResetPageIndex: false,
+    filters: [{ id: "status", label: "Review status", type: "radio", options: [
+      { value: "pending", label: "Pending review" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" },
+    ] }],
+    filtering: { state: filtering, onFilteringChange: value => {
+      if (busy) return;
+      changePage(0);
+      setFiltering(value);
+    } },
+    pagination: { state: { pageIndex: offset / pageSize, pageSize }, onPaginationChange: value => {
+      if (!busy && !listLoading) changePage(value.pageIndex * pageSize);
+    } },
+    onRowClick: (event, row) => {
+      if (busy || listLoading || event.defaultPrevented || (event.target as HTMLElement).closest("a,button,input,select,textarea,[role=menuitem]")) return;
+      void choose(row.order_id);
+    },
+  });
   const state = detail?.bank_transfer,
     order = detail?.order;
   const totals = state?.totals || {};
@@ -144,17 +183,7 @@ const BankTransfers = () => {
               Review proof of transfer and record received funds separately.
             </Text>
           </div>
-          <div className="w-48">
-            <Select value={reviewStatus} onValueChange={(value) => { changePage(0); setReviewStatus(value); }} disabled={busy}>
-              <Select.Trigger aria-label="Review status"><Select.Value /></Select.Trigger>
-              <Select.Content>
-                <Select.Item value="all">All reviews</Select.Item>
-                <Select.Item value="pending">Pending review</Select.Item>
-                <Select.Item value="approved">Approved</Select.Item>
-                <Select.Item value="rejected">Rejected</Select.Item>
-              </Select.Content>
-            </Select>
-          </div>
+
         </div>
       </Container>
       {error && (
@@ -166,48 +195,17 @@ const BankTransfers = () => {
       )}
       {notice && <Text role="status">{notice}</Text>}
       <div className="flex min-w-0 flex-col gap-6">
-        <Container className="flex min-w-0 flex-col gap-3" aria-busy={listLoading}>
-          <Heading level="h2">Transfer tracking</Heading>
-          {listLoading && <Text role="status">Loading bank transfers…</Text>}
-          {!rows.length && !listLoading ? (
-            <Text>
-              No bank transfers to track. Orders placed with the bank transfer
-              provider will appear here.
-            </Text>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <Table.Header><Table.Row>
-                  <Table.HeaderCell>Order</Table.HeaderCell><Table.HeaderCell>Customer</Table.HeaderCell>
-                  <Table.HeaderCell>Proof review</Table.HeaderCell><Table.HeaderCell>Funds</Table.HeaderCell>
-                  <Table.HeaderCell>Expected</Table.HeaderCell><Table.HeaderCell>Received</Table.HeaderCell><Table.HeaderCell>Refunded</Table.HeaderCell><Table.HeaderCell>Remaining</Table.HeaderCell>
-                </Table.Row></Table.Header>
-                <Table.Body>{rows.map(row => {
-                  const display = bankTransferRow(row);
-                  return <Table.Row key={row.order_id} data-bank-order={row.order_id} className={selectedId === row.order_id ? "bg-ui-bg-subtle" : ""}>
-                    <Table.Cell><button className="font-medium text-ui-fg-interactive hover:underline" disabled={busy || listLoading} aria-expanded={selectedId === row.order_id} onClick={() => void choose(row.order_id)}>#{row.order?.display_id || row.order_id.slice(-8)}</button>{display.orderStatus && <Badge className="ml-2" size="2xsmall" color="red">{display.orderStatus}</Badge>}</Table.Cell>
-                    <Table.Cell>{display.customer}</Table.Cell>
-                    <Table.Cell><Badge size="2xsmall" color={row.proof && row.status === "approved" ? "green" : row.status === "rejected" ? "red" : "grey"}>{display.proof}</Badge></Table.Cell>
-                    <Table.Cell><Badge size="2xsmall" color={display.funds === "Received" ? "green" : "grey"}>{display.funds}</Badge></Table.Cell>
-                    <Table.Cell>{money(row.totals?.total ?? row.order?.total, row.order?.currency_code)}</Table.Cell>
-                    <Table.Cell>{money(row.totals?.captured, row.order?.currency_code)}</Table.Cell>
-                    <Table.Cell>{money(row.totals?.refunded, row.order?.currency_code)}</Table.Cell>
-                    <Table.Cell>{money(row.totals?.remaining, row.order?.currency_code)}</Table.Cell>
-                  </Table.Row>;
-                })}</Table.Body>
-              </Table>
-            </div>
-          )}
-          <Table.Pagination
-            count={count}
-            pageSize={pageSize}
-            pageIndex={offset / pageSize}
-            pageCount={Math.ceil(count / pageSize)}
-            canPreviousPage={offset > 0 && !listLoading && !busy}
-            canNextPage={offset + pageSize < count && !listLoading && !busy}
-            previousPage={() => changePage(Math.max(0, offset - pageSize))}
-            nextPage={() => changePage(offset + pageSize)}
-          />
+        <Container className="min-w-0 overflow-hidden p-0" aria-busy={listLoading}>
+          <DataTable instance={table}>
+            <DataTable.Toolbar className="justify-between" translations={{ clearAll: "Clear all" }}>
+              <TableFilterMenu instance={table} />
+            </DataTable.Toolbar>
+            <DataTable.Table emptyState={{
+              empty: { heading: "No bank transfers", description: "Orders placed with the bank transfer provider will appear here." },
+              filtered: { heading: "No matching bank transfers", description: "Change or clear the review filter." },
+            }} />
+            <DataTable.Pagination />
+          </DataTable>
         </Container>
         {selectedId ? (
           <Container
