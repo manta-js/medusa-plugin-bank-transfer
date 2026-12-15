@@ -1,33 +1,27 @@
+import Medusa from "@medusajs/js-sdk";
 import { bankLabel, bankLocale } from "../i18n";
 export type Row = Record<string, any>;
-export async function api(
-  path: string,
-  method = "GET",
-  body?: Row,
-): Promise<Row> {
-  const response = await fetch(path, {
-    method,
-    credentials: "include",
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const data = response.status === 204 ? {} : await response.json();
-  if (!response.ok)
-    throw new Error(data.message || `HTTP error ${response.status}`);
-  return data;
+declare const __BACKEND_URL__: string | undefined;
+declare const __AUTH_TYPE__: "session" | "jwt" | undefined;
+declare const __JWT_TOKEN_STORAGE_KEY__: string | undefined;
+/** Use the same backend and authentication contract as the native Admin. */
+export const bankSdk = new Medusa({
+  baseUrl: (typeof __BACKEND_URL__ === "undefined" ? undefined : __BACKEND_URL__) ?? "/",
+  auth: {
+    type: (typeof __AUTH_TYPE__ === "undefined" ? undefined : __AUTH_TYPE__) ?? "session",
+    jwtTokenStorageKey: (typeof __JWT_TOKEN_STORAGE_KEY__ === "undefined" ? undefined : __JWT_TOKEN_STORAGE_KEY__) || undefined,
+  },
+});
+export async function api(path: string, method = "GET", body?: Row): Promise<Row> {
+  return bankSdk.client.fetch<Row>(path, { method, cache: "no-store", ...(body ? { body } : {}) });
 }
-export async function download(
-  path: string,
-  filename: string,
-  isCurrent = () => true,
-) {
-  const response = await fetch(path, {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(bankLabel("Unable to download proof of transfer"));
-  const blob = await response.blob();
+/** Raw binary response; the SDK still supplies JWT/session authentication. */
+export async function proofBlob(path: string): Promise<Blob> {
+  const response = await bankSdk.client.fetch<Response>(path, { headers: { accept: "application/octet-stream" }, cache: "no-store" });
+  return response.blob();
+}
+export async function download(path: string, filename: string, isCurrent = () => true) {
+  const blob = await proofBlob(path);
   if (!isCurrent()) return;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
