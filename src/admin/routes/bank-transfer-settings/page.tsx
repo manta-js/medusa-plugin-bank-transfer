@@ -1,3 +1,4 @@
+import { bankLabel, useBankLocale } from "../../i18n";
 import {
   Button,
   Container,
@@ -15,6 +16,7 @@ type Settings = {
   proof_required: boolean;
 };
 const BankTransferSettings = () => {
+  useBankLocale();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,11 +38,8 @@ const BankTransferSettings = () => {
   return (
     <Container className="flex flex-col gap-6">
       <div>
-        <Heading>Bank transfer</Heading>
-        <Text>
-          Configure customer instructions and the proof required before order
-          confirmation.
-        </Text>
+        <Heading>{bankLabel("Bank transfer")}</Heading>
+        <Text>{bankLabel("Configure customer instructions and the proof required before order confirmation.")}</Text>
       </div>
       {error && (
         <Text role="alert" className="text-ui-fg-error">
@@ -51,7 +50,7 @@ const BankTransferSettings = () => {
       {!settings ? (
         <div
           className="h-24 animate-pulse rounded-lg bg-ui-bg-subtle"
-          aria-label="Loading settings"
+          aria-label={bankLabel("Loading settings")}
         />
       ) : (
         <form
@@ -70,7 +69,7 @@ const BankTransferSettings = () => {
               );
               if (active.current) {
                 setSettings(result.bank_transfer_settings);
-                setNotice("Bank transfer settings saved");
+                setNotice(bankLabel("Bank transfer settings saved"));
               }
             } catch (e) {
               if (active.current) setError((e as Error).message);
@@ -88,7 +87,7 @@ const BankTransferSettings = () => {
                 setSettings({ ...settings, enabled: checked })
               }
             />
-            <Label htmlFor="bank-transfer-enabled">Enable bank transfer</Label>
+            <Label htmlFor="bank-transfer-enabled">{bankLabel("Enable bank transfer")}</Label>
           </div>
           <div className="flex items-center gap-x-2">
             <Switch
@@ -99,14 +98,10 @@ const BankTransferSettings = () => {
                 setSettings({ ...settings, proof_required: checked })
               }
             />
-            <Label htmlFor="bank-transfer-proof-required">
-              Require proof before customer confirmation
-            </Label>
+            <Label htmlFor="bank-transfer-proof-required">{bankLabel("Require proof before customer confirmation")}</Label>
           </div>
           <div className="flex flex-col gap-y-2">
-            <Label htmlFor="bank-transfer-instructions">
-              Transfer instructions and merchant bank details
-            </Label>
+            <Label htmlFor="bank-transfer-instructions">{bankLabel("Transfer instructions and merchant bank details")}</Label>
             <Textarea
               id="bank-transfer-instructions"
               rows={6}
@@ -118,18 +113,11 @@ const BankTransferSettings = () => {
               }
             />
           </div>
-          <Text size="small">
-            These are the receiving merchant's bank details. No customer bank
-            details are requested. Submitted proof does not mean funds have been
-            received.
-          </Text>
-          <Text size="small">
-            The provider must also be registered and enabled in the checkout
-            region.
-          </Text>
+          <Text size="small">{bankLabel("These are the receiving merchant's bank details. No customer bank details are requested. Submitted proof does not mean funds have been received.")}</Text>
+          <Text size="small">{bankLabel("The provider must also be registered and enabled in the checkout region.")}</Text>
           <div>
             <Button type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Save settings"}
+              {busy ? bankLabel("Saving…") : bankLabel("Save settings")}
             </Button>
           </div>
         </form>

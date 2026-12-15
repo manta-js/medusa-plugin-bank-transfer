@@ -1,3 +1,4 @@
+import { bankLabel, useBankLocale, bankPagination } from "../../i18n";
 import { useSearchParams } from "react-router-dom";
 import { CreditCard } from "@medusajs/icons";
 import { bankReviewStatus } from "../../lib/bank-table-state";
@@ -21,6 +22,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, download, money, type Row } from "../../lib/api";
 const helper = createDataTableColumnHelper<Row>();
 const BankTransfers = () => {
+  useBankLocale();
   const [search] = useSearchParams();
   const companyContext = search.get("context") === "company";
   const [rows, setRows] = useState<Row[]>([]),
@@ -127,7 +129,7 @@ const BankTransfers = () => {
       const data = await api(base(id));
       if (version === generation.current) {
         setDetail(data);
-        setNotice("Bank transfer tracking refreshed");
+        setNotice(bankLabel("Bank transfer tracking refreshed"));
         await refreshList();
       }
     } catch (e) {
@@ -137,24 +139,24 @@ const BankTransfers = () => {
     }
   };
   const columns = [
-    helper.display({ id: "order", header: "Order", cell: ({ row }) => {
+    helper.display({ id: "order", header: bankLabel("Order"), cell: ({ row }) => {
       const original = row.original;
       const display = bankTransferRow(original);
-      return <><button className="font-medium text-ui-fg-interactive hover:underline" disabled={busy || listLoading} aria-expanded={selectedId === original.order_id} onClick={() => void choose(original.order_id)}>#{original.order?.display_id || original.order_id.slice(-8)}</button>{display.orderStatus && <Badge className="ml-2" size="2xsmall" color="red">{display.orderStatus}</Badge>}</>;
+      return <><button className="font-medium text-ui-fg-interactive hover:underline" disabled={busy || listLoading} aria-expanded={selectedId === original.order_id} onClick={() => void choose(original.order_id)}>#{original.order?.display_id || original.order_id.slice(-8)}</button>{display.orderStatus && <Badge className="ml-2" size="2xsmall" color="red">{bankLabel(display.orderStatus)}</Badge>}</>;
     }}),
-    helper.display({ id: "customer", header: "Customer", cell: ({ row }) => bankTransferRow(row.original).customer }),
-    helper.display({ id: "proof", header: "Proof review", cell: ({ row }) => <Badge size="2xsmall" color={row.original.proof && row.original.status === "approved" ? "green" : row.original.status === "rejected" ? "red" : "grey"}>{bankTransferRow(row.original).proof}</Badge> }),
-    helper.display({ id: "funds", header: "Funds", cell: ({ row }) => <Badge size="2xsmall" color={bankTransferRow(row.original).funds === "Received" ? "green" : "grey"}>{bankTransferRow(row.original).funds}</Badge> }),
-    helper.accessor(row => row.totals?.total ?? row.order?.total, { id: "expected", header: "Expected", align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
-    helper.accessor(row => row.totals?.captured, { id: "received", header: "Received", align: "right", cell: ({ row }) => money(row.original.totals?.captured, row.original.order?.currency_code) }),
-    helper.accessor(row => row.totals?.refunded, { id: "refunded", header: "Refunded", align: "right", cell: ({ row }) => money(row.original.totals?.refunded, row.original.order?.currency_code) }),
-    helper.accessor(row => row.totals?.remaining, { id: "remaining", header: "Remaining", align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
+    helper.display({ id: "customer", header: bankLabel("Customer"), cell: ({ row }) => bankTransferRow(row.original).customer }),
+    helper.display({ id: "proof", header: bankLabel("Proof review"), cell: ({ row }) => <Badge size="2xsmall" color={row.original.proof && row.original.status === "approved" ? "green" : row.original.status === "rejected" ? "red" : "grey"}>{bankLabel(bankTransferRow(row.original).proof)}</Badge> }),
+    helper.display({ id: "funds", header: bankLabel("Funds"), cell: ({ row }) => <Badge size="2xsmall" color={bankTransferRow(row.original).funds === "Received" ? "green" : "grey"}>{bankLabel(bankTransferRow(row.original).funds)}</Badge> }),
+    helper.accessor(row => row.totals?.total ?? row.order?.total, { id: "expected", header: bankLabel("Expected"), align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
+    helper.accessor(row => row.totals?.captured, { id: "received", header: bankLabel("Received"), align: "right", cell: ({ row }) => money(row.original.totals?.captured, row.original.order?.currency_code) }),
+    helper.accessor(row => row.totals?.refunded, { id: "refunded", header: bankLabel("Refunded"), align: "right", cell: ({ row }) => money(row.original.totals?.refunded, row.original.order?.currency_code) }),
+    helper.accessor(row => row.totals?.remaining, { id: "remaining", header: bankLabel("Remaining"), align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
   ];
   const table = useDataTable({
     columns, data: rows, rowCount: count, getRowId: row => row.order_id,
     isLoading: listLoading || busy, autoResetPageIndex: false,
-    filters: [{ id: "status", label: "Review status", type: "radio", options: [
-      { value: "pending", label: "Pending review" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" },
+    filters: [{ id: "status", label: bankLabel("Review status"), type: "radio", options: [
+      { value: "pending", label: bankLabel("Pending review") }, { value: "approved", label: bankLabel("Approved") }, { value: "rejected", label: bankLabel("Rejected") },
     ] }],
     filtering: { state: filtering, onFilteringChange: value => {
       if (busy) return;
@@ -178,10 +180,8 @@ const BankTransfers = () => {
       <Container>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Heading>Bank transfers</Heading>
-            <Text>
-              Review proof of transfer and record received funds separately.
-            </Text>
+            <Heading>{bankLabel("Bank transfers")}</Heading>
+            <Text>{bankLabel("Review proof of transfer and record received funds separately.")}</Text>
           </div>
 
         </div>
@@ -197,14 +197,14 @@ const BankTransfers = () => {
       <div className="flex min-w-0 flex-col gap-6">
         <Container className="min-w-0 overflow-hidden p-0" aria-busy={listLoading}>
           <DataTable instance={table}>
-            <DataTable.Toolbar className="justify-between" translations={{ clearAll: "Clear all" }}>
+            <DataTable.Toolbar className="justify-between" translations={{ clearAll: bankLabel("Clear all") }}>
               <TableFilterMenu instance={table} />
             </DataTable.Toolbar>
             <DataTable.Table emptyState={{
-              empty: { heading: "No bank transfers", description: "Orders placed with the bank transfer provider will appear here." },
-              filtered: { heading: "No matching bank transfers", description: "Change or clear the review filter." },
+              empty: { heading: bankLabel("No bank transfers"), description: bankLabel("Orders placed with the bank transfer provider will appear here.") },
+              filtered: { heading: bankLabel("No matching bank transfers"), description: bankLabel("Change or clear the review filter.") },
             }} />
-            <DataTable.Pagination />
+            <DataTable.Pagination translations={bankPagination()} />
           </DataTable>
         </Container>
         {selectedId ? (
@@ -215,47 +215,47 @@ const BankTransfers = () => {
             {loading ? (
               <div
                 className="h-24 animate-pulse rounded-lg bg-ui-bg-subtle"
-                aria-label="Loading bank transfer"
+                aria-label={bankLabel("Loading bank transfer")}
               />
             ) : (
               detail && (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <Heading level="h2">
-                      Order {order?.display_id || selectedId.slice(-8)}
+                      {bankLabel("Order")} {order?.display_id || selectedId.slice(-8)}
                     </Heading>
-                    <Badge>{state?.message || "Awaiting transfer"}</Badge>
+                    <Badge>{bankLabel(state?.message || "Awaiting transfer")}</Badge>
                   </div>
                   <Text>
-                    Transfer reference:{" "}
+                    {bankLabel("Transfer reference:")}{" "}
                     {state?.reference || order?.display_id || selectedId}
                   </Text>
                   <div className="grid gap-4 md:grid-cols-4">
                     <div>
-                      <Text size="small">Order total</Text>
+                      <Text size="small">{bankLabel("Order total")}</Text>
                       <Text weight="plus">
                         {money(totals.total ?? order?.total, currency)}
                       </Text>
                     </div>
                     <div>
-                      <Text size="small">Net received</Text>
+                      <Text size="small">{bankLabel("Net received")}</Text>
                       <Text weight="plus" data-bank-paid>
                         {money(totals.paid, currency)}
                       </Text>
                     </div>
                     <div>
-                      <Text size="small">Refunded</Text>
+                      <Text size="small">{bankLabel("Refunded")}</Text>
                       <Text weight="plus">{money(totals.refunded, currency)}</Text>
                     </div>
                     <div>
-                      <Text size="small">Remaining balance</Text>
+                      <Text size="small">{bankLabel("Remaining balance")}</Text>
                       <Text weight="plus" data-bank-remaining>
                         {money(totals.remaining, currency)}
                       </Text>
                     </div>
                   </div>
                   <section className="flex flex-col gap-4">
-                    <Heading level="h3">Customer proof of transfer</Heading>
+                    <Heading level="h3">{bankLabel("Customer proof of transfer")}</Heading>
                     {(detail.proofs || []).length ? (
                       detail.proofs.map((proof: Row) => (
                         <div
@@ -278,17 +278,13 @@ const BankTransfers = () => {
                                 ),
                               );
                             }}
-                          >
-                            Download proof
-                          </Button>
+                          >{bankLabel("Download proof")}</Button>
                         </div>
                       ))
                     ) : (
-                      <Text>No proof submitted.</Text>
+                      <Text>{bankLabel("No proof submitted.")}</Text>
                     )}
-                    <Label htmlFor="bank-review-reason">
-                      Review reason
-                      <Input
+                    <Label htmlFor="bank-review-reason">{bankLabel("Review reason")}<Input
                         id="bank-review-reason"
                         value={reason}
                         maxLength={1000}
@@ -320,15 +316,13 @@ const BankTransfers = () => {
                             })
                           }
                         >
-                          {label}
+                          {bankLabel(label)}
                         </Button>
                       ))}
                     </div>
-                    <Text size="small">
-                      Accepting proof does not mark any payment as received.
-                    </Text>
+                    <Text size="small">{bankLabel("Accepting proof does not mark any payment as received.")}</Text>
                     {state?.review_reason && (
-                      <Text>Latest reason: {state.review_reason}</Text>
+                      <Text>{bankLabel("Latest reason:")} {state.review_reason}</Text>
                     )}
                   </section>
                   {
@@ -355,14 +349,11 @@ const BankTransfers = () => {
                         });
                       }}
                     >
-                      <Heading level="h3">Record received funds</Heading>
-                      <Text size="small">
-                        This action records funds the merchant has received. It
-                        does not move money in a bank account.
-                      </Text>
+                      <Heading level="h3">{bankLabel("Record received funds")}</Heading>
+                      <Text size="small">{bankLabel("This action records funds the merchant has received. It does not move money in a bank account.")}</Text>
                       <div className="grid gap-4 md:grid-cols-2">
                         <Label htmlFor="bank-receipt-amount">
-                          Amount received ({currency.toUpperCase()})
+                          {bankLabel("Amount received")} ({currency.toUpperCase()})
                           <Input
                             id="bank-receipt-amount"
                             type="number"
@@ -374,9 +365,7 @@ const BankTransfers = () => {
                             onChange={(e) => setAmount(e.target.value)}
                           />
                         </Label>
-                        <Label htmlFor="bank-receipt-reference">
-                          Transfer reference
-                          <Input
+                        <Label htmlFor="bank-receipt-reference">{bankLabel("Transfer reference")}<Input
                             id="bank-receipt-reference"
                             maxLength={500}
                             required
@@ -397,7 +386,7 @@ const BankTransfers = () => {
                             !reference.trim()
                           }
                         >
-                          {busy ? "Saving…" : "Record received funds"}
+                          {busy ? bankLabel("Saving…") : bankLabel("Record received funds")}
                         </Button>
                       </div>
                     </form>
@@ -408,11 +397,8 @@ const BankTransfers = () => {
           </Container>
         ) : (
           <Container>
-            <Heading level="h2">Select an order</Heading>
-            <Text>
-              Open an order to review its proof of transfer and remaining
-              balance.
-            </Text>
+            <Heading level="h2">{bankLabel("Select an order")}</Heading>
+            <Text>{bankLabel("Open an order to review its proof of transfer and remaining balance.")}</Text>
           </Container>
         )}
       </div>
@@ -420,4 +406,4 @@ const BankTransfers = () => {
   );
 };
 export default BankTransfers;
-export const config = defineRouteConfig({ label: "Bank transfers", icon: CreditCard });
+export const config = defineRouteConfig({ label: "Bank transfers", translationNs: "manta-bank-transfer", icon: CreditCard });
