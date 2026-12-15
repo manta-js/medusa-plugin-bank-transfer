@@ -1,3 +1,4 @@
+import { bankLabel, bankLocale } from "../i18n";
 export type Row = Record<string, any>;
 export async function api(
   path: string,
@@ -25,7 +26,7 @@ export async function download(
     credentials: "include",
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("Unable to download proof of transfer");
+  if (!response.ok) throw new Error(bankLabel("Unable to download proof of transfer"));
   const blob = await response.blob();
   if (!isCurrent()) return;
   const url = URL.createObjectURL(blob);
@@ -37,8 +38,8 @@ export async function download(
 }
 export function money(value: unknown, currency = "eur") {
   return typeof value === "number"
-    ? new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(
+    ? new Intl.NumberFormat(bankLocale(), { style: "currency", currency }).format(
         value,
       )
-    : "Unavailable";
+    : bankLabel("Unavailable");
 }

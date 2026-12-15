@@ -1,3 +1,4 @@
+import { bankLabel, useBankLocale } from "../i18n";
 import { defineWidgetConfig } from "@medusajs/admin-sdk";
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types";
 import { Button, Container, Heading, Input, Label, Text } from "@medusajs/ui";
@@ -6,6 +7,7 @@ import { api, download, money, type Row } from "../lib/api";
 
 /** Also usable by an optional host's B2B Order detail. */
 export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
+  useBankLocale();
   const [detail, setDetail] = useState<Row | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +47,7 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
       className="flex flex-col gap-y-4"
       data-bank-transfer-order-widget
     >
-      <Heading level="h2">Bank transfer</Heading>
+      <Heading level="h2">{bankLabel("Bank transfer")}</Heading>
       {error && (
         <Text role="alert" className="text-ui-fg-error">
           {error}
@@ -54,12 +56,12 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
       {notice && <Text role="status">{notice}</Text>}
       {state && (
         <>
-          <Text>{state.message}</Text>
+          <Text>{bankLabel(state.message)}</Text>
           <Text className="whitespace-pre-wrap">{state.instructions}</Text>
-          <Text>Reference: {state.reference}</Text>
+          <Text>{bankLabel("Reference:")} {state.reference}</Text>
           <div className="flex flex-wrap gap-6">
-            <Text>Received: {money(state.totals.paid, currency)}</Text>
-            <Text>Remaining: {money(state.totals.remaining, currency)}</Text>
+            <Text>{bankLabel("Received:")} {money(state.totals.paid, currency)}</Text>
+            <Text>{bankLabel("Remaining:")} {money(state.totals.remaining, currency)}</Text>
           </div>
           {(detail?.proofs || []).map((proof: Row) => (
             <Button
@@ -78,12 +80,10 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
                 });
               }}
             >
-              Download {proof.filename}
+              {bankLabel("Download")} {proof.filename}
             </Button>
           ))}
-          <Text size="small">
-            Submitted proof does not mean funds have been received.
-          </Text>
+          <Text size="small">{bankLabel("Submitted proof does not mean funds have been received.")}</Text>
           {state.committed &&
             detail?.order?.status !== "canceled" &&
             state.totals.remaining > 0 && (
@@ -116,7 +116,7 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
                       setReference("");
                       request.current = { signature: "", key: "" };
                       setNotice(
-                        "Received funds recorded in the native payment history",
+                        bankLabel("Received funds recorded in the payment history"),
                       );
                     }
                   } catch (e) {
@@ -127,9 +127,9 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
                   }
                 }}
               >
-                <Heading level="h3">Record received funds</Heading>
+                <Heading level="h3">{bankLabel("Record received funds")}</Heading>
                 <Label htmlFor={`bank-amount-${orderId}`}>
-                  Amount received ({currency?.toUpperCase()})
+                  {bankLabel("Amount received")} ({currency?.toUpperCase()})
                 </Label>
                 <Input
                   id={`bank-amount-${orderId}`}
@@ -141,9 +141,7 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
-                <Label htmlFor={`bank-reference-${orderId}`}>
-                  Bank statement reference
-                </Label>
+                <Label htmlFor={`bank-reference-${orderId}`}>{bankLabel("Bank statement reference")}</Label>
                 <Input
                   id={`bank-reference-${orderId}`}
                   maxLength={500}
@@ -152,17 +150,14 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
                 />
-                <Text size="small">
-                  Confirm only funds actually received. This action records a
-                  native capture; it does not move money.
-                </Text>
+                <Text size="small">{bankLabel("Confirm only funds actually received. This action records a payment receipt; it does not move money.")}</Text>
                 <Button
                   type="submit"
                   disabled={
                     busy || !amount || Number(amount) <= 0 || !reference.trim()
                   }
                 >
-                  {busy ? "Recording…" : "Record received funds"}
+                  {busy ? bankLabel("Recording…") : bankLabel("Record received funds")}
                 </Button>
               </form>
             )}
