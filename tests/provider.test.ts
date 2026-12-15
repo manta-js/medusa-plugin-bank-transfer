@@ -30,7 +30,7 @@ test("pure provider preserves native session correlation and rejects forged rece
   assert.equal(s.data?.instructions, "Merchant account");
   assert.equal(
     (await p.authorizePayment({ data: s.data } as any)).status,
-    "pending_authorization",
+    "authorized",
   );
   await assert.rejects(
     p.initiatePayment({
@@ -46,7 +46,7 @@ test("pure provider preserves native session correlation and rejects forged rece
   assert.equal(s.data?.canceled, false);
   assert.equal(
     (await p.getPaymentStatus({ data: s.data } as any)).status,
-    "pending_authorization",
+    "authorized",
   );
   assert.equal(
     (await p.retrievePayment({ data: s.data } as any)).data?.session_id,
@@ -72,16 +72,17 @@ test("pure provider preserves native session correlation and rejects forged rece
     } as any),
     /amount or currency changed/,
   );
-  await assert.rejects(p.refundPayment({ data: s.data } as any), /externally/);
+  const refunded = await p.refundPayment({ data: s.data, amount: 10, context: { idempotency_key: "ref_test" } } as any);
+  assert.equal(refunded.data?.offline_refund_recorded, true);
   const canceled = await p.cancelPayment({ data: s.data } as any);
   assert.equal(
     (await p.getPaymentStatus({ data: canceled.data } as any)).status,
     "canceled",
   );
-  await assert.rejects(
-    p.capturePayment({ data: s.data } as any),
-    /received|receipt/i,
-  );
+  const captured = await p.capturePayment({ data: s.data, context: { idempotency_key: "capt_test" } } as any);
+  assert.equal(captured.data?.offline_capture_recorded, true);
+  assert.notEqual((await p.getPaymentStatus({ data: captured.data } as any)).status, "captured");
+  await assert.rejects(p.capturePayment({data:s.data} as any), /native capture/i);
 });
 
 test("an unconfigured provider may boot but cannot initiate an empty transfer", async () => {

@@ -25,7 +25,7 @@ export async function bankProviderData(
   const signed = signBankContext(
     {
       resource_id: input.resource_id,
-      amount: new BigNumber(input.amount).numeric.toString(),
+      amount: new BigNumber(input.amount).bigNumber!.toFixed(),
       currency_code: input.currency_code.toLowerCase(),
       instructions: settings.instructions,
     },

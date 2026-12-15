@@ -39,6 +39,8 @@ export const BankTransferReceipt = model.define("bank_transfer_receipt", {
   reference: model.text(),
   payment_collection_id: model.text().nullable(),
   payment_id: model.text().nullable(),
+  capture_id: model.text().unique().nullable(),
+  capture_baseline: model.json().nullable(),
   recorded_by: model.text(),
   status: model.enum(["pending", "recorded"]).default("pending"),
 });

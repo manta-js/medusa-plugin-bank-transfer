@@ -909,6 +909,38 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "capture_id": {
+          "name": "capture_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "capture_baseline": {
+          "name": "capture_baseline",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
         }
       },
       "name": "bank_transfer_receipt",
@@ -922,6 +954,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_bank_transfer_receipt_request_key_unique\" ON \"bank_transfer_receipt\" (\"request_key\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_bank_transfer_receipt_capture_id_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_bank_transfer_receipt_capture_id_unique\" ON \"bank_transfer_receipt\" (\"capture_id\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "IDX_bank_transfer_receipt_deleted_at",

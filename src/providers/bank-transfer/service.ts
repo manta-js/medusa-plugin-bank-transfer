@@ -1,3 +1,4 @@
+import { linkBankReceiptCapture } from "../../lib/receipt-capture-context";
 import { randomUUID } from "node:crypto";
 import {
   AbstractPaymentProvider,
@@ -99,7 +100,7 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
           "",
       );
       if (
-        c.amount !== new BigNumber(input.amount).numeric.toString() ||
+        c.amount !== new BigNumber(input.amount).bigNumber!.toFixed() ||
         c.currency_code !== input.currency_code.toLowerCase()
       )
         throw new MedusaError(
@@ -134,7 +135,7 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
   ): Promise<AuthorizePaymentOutput> {
     return {
       data: stored(input.data),
-      status: PaymentSessionStatus.PENDING_AUTHORIZATION,
+      status: PaymentSessionStatus.AUTHORIZED,
     };
   }
   async getPaymentStatus(
@@ -143,7 +144,7 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
     return {
       status: input.data?.canceled
         ? PaymentSessionStatus.CANCELED
-        : PaymentSessionStatus.PENDING_AUTHORIZATION,
+        : PaymentSessionStatus.AUTHORIZED,
     };
   }
   async retrievePayment(
@@ -172,7 +173,7 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
           "",
       );
       if (
-        bankContext.amount !== new BigNumber(input.amount).numeric.toString() ||
+        bankContext.amount !== new BigNumber(input.amount).bigNumber!.toFixed() ||
         bankContext.currency_code !== input.currency_code.toLowerCase()
       )
         throw new MedusaError(
@@ -204,21 +205,19 @@ export default class BankTransferProvider extends AbstractPaymentProvider<Option
   async cancelPayment(input: CancelPaymentInput): Promise<CancelPaymentOutput> {
     return { data: { ...stored(input.data), canceled: true } };
   }
-  async capturePayment(
-    _input: CapturePaymentInput,
-  ): Promise<CapturePaymentOutput> {
-    throw new MedusaError(
-      MedusaError.Types.NOT_ALLOWED,
-      "Record actually received bank funds through the merchant receipt API; initiating a transfer does not capture money",
-    );
+  // Offline capture is the privileged merchant's confirmation of received funds.
+  // Native Capture/Refund rows own amounts and totals; never mark partial data paid.
+  async capturePayment(input: CapturePaymentInput): Promise<CapturePaymentOutput> {
+    const captureId = input.context?.idempotency_key;
+    if (!captureId || input.data?.canceled)
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A native capture identity is required for offline receipt confirmation");
+    await linkBankReceiptCapture(captureId);
+    return { data: { ...stored(input.data), offline_capture_recorded: true } };
   }
-  async refundPayment(
-    _input: RefundPaymentInput,
-  ): Promise<RefundPaymentOutput> {
-    throw new MedusaError(
-      MedusaError.Types.NOT_ALLOWED,
-      "Refund the bank transfer externally, then record the corresponding native financial correction",
-    );
+  async refundPayment(input: RefundPaymentInput): Promise<RefundPaymentOutput> {
+    if (!input.context?.idempotency_key)
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "A native refund identity is required to record the externally handled refund");
+    return { data: { ...stored(input.data), offline_refund_recorded: true } };
   }
   async getWebhookActionAndData(
     _payload: ProviderWebhookPayload["payload"],

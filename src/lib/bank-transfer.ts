@@ -92,6 +92,17 @@ const orderFields = [
   "billing_address.*",
   "payment_collections.payment_sessions.provider_id",
   "payment_collections.id",
+  "payment_collections.amount",
+  "payment_collections.currency_code",
+  "payment_collections.status",
+  "payment_collections.authorized_amount",
+  "payment_collections.captured_amount",
+  "payment_collections.refunded_amount",
+  "payment_collections.payment_sessions.status",
+  "payment_collections.payments.id",
+  "payment_collections.payments.amount",
+  "payment_collections.payments.canceled_at",
+  "payment_collections.payments.captured_at",
   "payment_collections.payment_sessions.id",
   "payment_collections.payments.provider_id",
   "payment_collections.payments.captures.*",
@@ -515,18 +526,32 @@ export async function reviewBankTransfer(
     return getBankTransferState(scope, input.order_id);
   });
 }
+// Explicit public projection: Store callers share this state with Admin callers.
+function publicReceipt(r: any) {
+  const {id,payment_collection_id,payment_id,capture_id,amount,currency_code,reference,status,created_at}=r;
+  return {id,payment_collection_id,payment_id,capture_id,amount,currency_code,reference,status,created_at};
+}
+function publicCollections(collections: any[]) {
+  return collections.map(c=>({id:c.id,amount:c.amount,currency_code:c.currency_code,status:c.status,authorized_amount:c.authorized_amount,captured_amount:c.captured_amount,refunded_amount:c.refunded_amount,
+    payment_sessions:(c.payment_sessions??[]).map((s:any)=>({id:s.id,provider_id:s.provider_id,status:s.status})),
+    payments:(c.payments??[]).map((p:any)=>({id:p.id,provider_id:p.provider_id,amount:p.amount,canceled_at:p.canceled_at,captured_at:p.captured_at,
+      captures:(p.captures??[]).map((x:any)=>({id:x.id,amount:x.amount,created_at:x.created_at})),
+      refunds:(p.refunds??[]).map((x:any)=>({id:x.id,amount:x.amount,created_at:x.created_at}))}))}));
+}
 export async function getBankTransferState(
   scope: MedusaContainer,
   orderId: string,
 ) {
   const s = await submission(scope, orderId);
   if (!s) return null;
-  return projectBankState(
+  const receipts = await svc(scope).listBankTransferReceipts({order_id:orderId}, {take:null, order:{created_at:"DESC"}});
+  return { ...projectBankState(
     orderId,
     s,
     await nativeOrder(scope, orderId),
     await getBankProof(scope, orderId),
-  );
+  ), receipts:receipts.map(publicReceipt) };
+
 }
 function projectBankState(
   orderId: string,
@@ -584,12 +609,13 @@ function projectBankState(
     status: s.status,
     order_id: orderId,
     customer_id: s.customer_id,
+    payment_collections: publicCollections(native.payment_collections ?? []),
     totals: {
       total: major(total, currency),
       captured: major(captured, currency),
       refunded: major(refunded, currency),
       paid: major(paid, currency),
-      remaining: major(total > paid ? total - paid : 0n, currency),
+      remaining: major(total > captured ? total - captured : 0n, currency),
       currency_code: currency,
     },
     settings,
@@ -619,7 +645,7 @@ export async function getBankTransferProjections(
   const ids = [...new Set(orderIds)];
   const result = new Map<string, BankTransferProjection>();
   if (!ids.length) return result;
-  const [settings, submissions, proofs, orders] = await Promise.all([
+  const [settings, submissions, proofs, orders, receipts] = await Promise.all([
     getBankSettings(scope),
     svc(scope).listBankTransferSubmissions(
       { order_id: ids },
@@ -646,6 +672,7 @@ export async function getBankTransferProjections(
       filters: { id: ids },
       pagination: { take: ids.length },
     }),
+    svc(scope).listBankTransferReceipts({order_id:ids},{take:null,order:{created_at:"DESC"}}),
   ]);
   const submitted = new Map(submissions.map((s) => [s.order_id, s]));
   const nativeById = new Map(
@@ -664,13 +691,13 @@ export async function getBankTransferProjections(
     const chosenProof = row?.proof_id
       ? publicProof(pinnedProof?.resource_id === id ? pinnedProof : null)
       : (latest.get(id) ?? null);
-    const state = row ? projectBankState(id, row, order, chosenProof) : null;
+    const state = row ? {...projectBankState(id, row, order, chosenProof), receipts:receipts.filter(r=>r.order_id===id).map(publicReceipt)} : null;
     const proof = state?.proof ?? latest.get(id);
     result.set(id, {
       state,
       order,
       settings: state?.settings ?? settings,
-      proofs: proof ? [proof] : [],
+      proofs: proofs.filter(p=>p.resource_id===id).map(p=>publicProof(p)!),
     });
   }
   return result;
@@ -686,7 +713,7 @@ export async function listResourceProofs(
     {
       select: ["id", "filename", "mime_type", "size", "created_at"],
       order: { created_at: "DESC" },
-      take: 1,
+      take: null,
     },
   );
   return rows.map((p) => publicProof(p)!);

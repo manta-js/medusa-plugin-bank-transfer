@@ -103,7 +103,7 @@ test("native captures and refunds determine funds; explicit paid release remains
     { id: "ref", amount: 10 },
   ];
   const refunded = await getBankTransferState(f.scope, "order");
-  assert.equal(refunded?.totals.remaining, 10);
+  assert.equal(refunded?.totals.remaining, 0);
   assert.equal(refunded?.totals.captured, 100);
   assert.equal(refunded?.totals.refunded, 10);
   assert.equal(refunded?.totals.paid, 90);
@@ -112,7 +112,7 @@ test("native captures and refunds determine funds; explicit paid release remains
   assert.equal(fullyRefunded?.totals.captured, 100);
   assert.equal(fullyRefunded?.totals.refunded, 100);
   assert.equal(fullyRefunded?.totals.paid, 0);
-  assert.equal(fullyRefunded?.totals.remaining, 100);
+  assert.equal(fullyRefunded?.totals.remaining, 0);
 });
 test("cart proof binds to native order and compensation restores the original cart evidence", async () => {
   const f = fixture();
@@ -272,7 +272,7 @@ test("batched projections preserve native funds and pinned proof isolation", asy
   ]);
   assert.equal(orderReads, 1, "An Admin page uses one native order batch");
   assert.equal(projections.get("order")?.state?.totals.paid, 40);
-  assert.equal(projections.get("order")?.state?.totals.remaining, 60);
+  assert.equal(projections.get("order")?.state?.totals.remaining, 50);
   assert.equal(
     projections.get("order")?.state?.proof,
     null,
@@ -425,4 +425,12 @@ test("foreign-customer proof uploads are denied through the domain interface", a
     /owned|customer/,
   );
   assert.equal(f.tables.proofs.length, 0);
+});
+
+test("shared public state exposes native facts and receipt reference without payment data or audit keys",async()=>{
+ const f=fixture();await saveBankSettings(f.scope,{enabled:true,instructions:"Account",proof_required:false},"merchant");
+ await prepareBankSubmission(f.scope,{order_id:"order",customer_id:"alice",providers:["pp_bank-transfer_bank"]});await completeBankSubmission(f.scope,"order");
+ f.order.payment_collections=[{id:"pc",amount:100,currency_code:"eur",status:"authorized",payment_sessions:[{id:"ps",provider_id:"pp_bank-transfer_bank",data:{bank_context:"SECRET"}}],payments:[{id:"pay",amount:100,provider_id:"pp_bank-transfer_bank",data:{private:"SECRET"},captures:[{id:"cap",amount:40,metadata:{secret:"PRIVATE"}}],refunds:[]}]}];
+ f.tables.receipts.push({id:"receipt",order_id:"order",reference:"statement",amount:40,payment_collection_id:"pc",payment_id:"pay",capture_id:"cap",status:"recorded",request_key:"PRIVATE_KEY",recorded_by:"PRIVATE_ACTOR",capture_baseline:{ids:[]}});
+ const state=await getBankTransferState(f.scope,"order");const text=JSON.stringify(state);assert(!text.includes("SECRET"));assert(!text.includes("PRIVATE"));assert.equal(state?.receipts[0].reference,"statement");assert.equal(state?.payment_collections[0].payments[0].captures[0].amount,40);
 });

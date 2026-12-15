@@ -3,155 +3,41 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fixture } from "./fixtures";
-import {
-  prepareBankSubmission,
-  completeBankSubmission,
-} from "../src/lib/bank-transfer";
+import { prepareBankSubmission, completeBankSubmission } from "../src/lib/bank-transfer";
 import { recordBankReceipt } from "../src/lib/receipts";
-const nativeRequire = createRequire(__filename);
-const flows = dirname(nativeRequire.resolve("@medusajs/core-flows"));
-// Replace only native workflow boundaries; the public receipt orchestration,
-// durable rows, key checks, funds projection and recovery decisions run intact.
-const create = nativeRequire(
-  join(flows, "order/workflows/create-order-payment-collection.js"),
-);
-const mark = nativeRequire(
-  join(flows, "order/workflows/mark-payment-collection-as-paid.js"),
-);
-const capture = nativeRequire(
-  join(flows, "payment/workflows/capture-payment.js"),
-);
-async function setup(crash = false) {
-  const f = fixture();
-  await prepareBankSubmission(f.scope, {
-    order_id: "order",
-    customer_id: "alice",
-    providers: ["pp_bank-transfer_bank"],
-  });
-  await completeBankSubmission(f.scope, "order");
-  let creates = 0,
-    captures = 0,
-    fail = crash;
-  const collections: any[] = [];
-  const nativeResolve = f.scope.resolve;
-  f.scope.resolve = (name: string) =>
-    name === "query"
-      ? {
-          graph: async (q: any) => ({
-            data:
-              q.entity === "payment_collection"
-                ? collections.filter((c) => c.id === q.filters.id)
-                : q.entity === "order_cart"
-                  ? []
-                  : q.entity === "order"
-                    ? [f.order]
-                    : [f.cart],
-          }),
-        }
-      : nativeResolve(name);
-  mock.method(create, "createOrderPaymentCollectionWorkflow", () => ({
-    run: async ({ input }: any) => {
-      const row = {
-        id: `paycol_${++creates}`,
-        amount: input.amount,
-        status: "not_paid",
-        payments: [],
-      };
-      collections.push(row);
-      f.order.payment_collections.push(row);
-      return { result: [row] };
-    },
-  }));
-  mock.method(mark, "markPaymentCollectionAsPaid", () => ({
-    run: async ({ input }: any) => {
-      const c = collections.find((c) => c.id === input.payment_collection_id);
-      c.status = "authorized";
-      c.payments = [{ id: `pay_${c.id}`, captures: [], refunds: [] }];
-      if (fail) {
-        fail = false;
-        throw new Error("Synthetic process failure after authorization");
-      }
-      c.payments[0].captures.push({
-        id: `capture_${++captures}`,
-        amount: c.amount,
-      });
-      c.status = "completed";
-      return { result: c.payments[0] };
-    },
-  }));
-  mock.method(capture, "capturePaymentWorkflow", () => ({
-    run: async ({ input }: any) => {
-      const c = collections.find((c) =>
-        c.payments.some((p: any) => p.id === input.payment_id),
-      );
-      c.payments[0].captures.push({
-        id: `capture_${++captures}`,
-        amount: input.amount,
-      });
-      c.status = "completed";
-      return { result: c.payments[0] };
-    },
-  }));
-  return { ...f, counts: () => ({ creates, captures }) };
+import { linkBankReceiptCapture } from "../src/lib/receipt-capture-context";
+const nativeRequire=createRequire(__filename);
+const capture=nativeRequire(join(dirname(nativeRequire.resolve("@medusajs/core-flows")),"payment/workflows/capture-payment.js"));
+async function setup(crash=false,legacy=false){
+ const f=fixture();
+ await prepareBankSubmission(f.scope,{order_id:"order",customer_id:"alice",providers:["pp_bank-transfer_bank"]});await completeBankSubmission(f.scope,"order");
+ const payment={id:"pay_bank",provider_id:"pp_bank-transfer_bank",amount:100,captures:[] as any[],refunds:[]};
+ const collection={id:"pc_bank",amount:100,currency_code:"eur",status:"authorized",payments:legacy?[]:[payment],payment_sessions:[{id:"ps_bank",status:legacy?"pending_authorization":"authorized",provider_id:"pp_bank-transfer_bank"}]};f.order.payment_collections=[collection];
+ let calls=0,authorizations=0,fail=crash;const transactions:any[]=[];const resolve=f.scope.resolve;
+ f.scope.resolve=(n:string)=>n==="order"?{listOrderTransactions:async(q:any)=>transactions.filter(t=>t.reference_id===q.reference_id),addOrderTransactions:async(t:any[])=>{transactions.push(...t);return t;}}:n==="payment"?{...resolve(n),authorizePaymentSession:async(id:string)=>{assert.equal(id,"ps_bank");authorizations++;collection.payments.push(payment);return payment;}}:resolve(n);
+ mock.method(capture,"capturePaymentWorkflow",()=>({run:async({input}:any)=>{calls++;assert.equal(input.payment_id,payment.id);const c={id:`cap_${calls}`,amount:input.amount};payment.captures.push(c);await linkBankReceiptCapture(c.id);if(fail){fail=false;throw Error("Crash after native capture/correlation before Order transaction");}return{result:payment};}}));
+ return{...f,payment,collection,transactions,counts:()=>({calls,authorizations})};
 }
-const request = {
-  order_id: "order",
-  actor_id: "merchant",
-  amount: "100",
-  reference: "statement-1",
-  idempotency_key: "receipt-1",
-};
+const request={order_id:"order",actor_id:"merchant",amount:"40",reference:"statement-1",idempotency_key:"receipt-1"};
+test("same collection hosts partial receipts; exact replay and crash recovery never capture twice",async()=>{const f=await setup(true);try{
+ await assert.rejects(recordBankReceipt(f.scope,request),/Crash/);assert.equal(f.tables.receipts[0].status,"pending");
+ const first=await recordBankReceipt(f.scope,request);assert.equal(first.receipt.capture_id,"cap_1");assert.equal(first.bank_transfer?.totals.remaining,60);assert.equal(f.transactions.length,1);
+ await recordBankReceipt(f.scope,request);assert.equal(f.counts().calls,1);
+ await assert.rejects(recordBankReceipt(f.scope,{...request,amount:"41"}),/reused/);
+ await assert.rejects(recordBankReceipt(f.scope,{...request,idempotency_key:"too-much",amount:"61"}),/exceeds/);
+ const second=await recordBankReceipt(f.scope,{...request,idempotency_key:"receipt-2",amount:"60"});assert.equal(second.bank_transfer?.totals.remaining,0);assert.equal(f.order.payment_collections.length,1);assert.equal(second.receipt.payment_collection_id,first.receipt.payment_collection_id);assert.notEqual(second.receipt.capture_id,first.receipt.capture_id);assert.equal(f.transactions.length,2);
+}finally{mock.restoreAll();}});
+test("legacy pending Bank is authorized in place, provider never rewritten",async()=>{const f=await setup(false,true);try{const result=await recordBankReceipt(f.scope,request);assert.deepEqual(f.counts(),{calls:1,authorizations:1});assert.equal(result.receipt.payment_id,"pay_bank");assert.equal(f.payment.provider_id,"pp_bank-transfer_bank");}finally{mock.restoreAll();}});
+test("collection must belong to order and ambiguous targets require explicit selection",async()=>{const f=await setup();try{
+ f.order.payment_collections.push({...f.collection,id:"pc_other",payments:[{...f.payment,id:"pay_other"}]});await assert.rejects(recordBankReceipt(f.scope,request),/Select/);await assert.rejects(recordBankReceipt(f.scope,{...request,payment_collection_id:"foreign"}),/does not belong/);assert.equal(f.counts().calls,0);await recordBankReceipt(f.scope,{...request,payment_collection_id:"pc_bank"});assert.equal(f.counts().calls,1);
+}finally{mock.restoreAll();}});
+test("unlinked native capture after interrupted reservation refuses uncertain recapture",async()=>{const f=await setup();try{
+ await f.service.createBankTransferReceipts({...request,request_key:"order:receipt-1",status:"pending",payment_collection_id:"pc_bank",payment_id:"pay_bank",capture_baseline:{ids:[]}});f.payment.captures.push({id:"unlinked",amount:40});await assert.rejects(recordBankReceipt(f.scope,request),/reconcile/);assert.equal(f.counts().calls,0);
+}finally{mock.restoreAll();}});
 
-test("merchant receipt recovers authorization crash and identical replay creates one native capture", async () => {
-  const f = await setup(true);
-  try {
-    await assert.rejects(
-      recordBankReceipt(f.scope, request),
-      /Synthetic process failure/,
-    );
-    assert.equal(f.tables.receipts[0].status, "pending");
-    const result = await recordBankReceipt(f.scope, request);
-    assert.equal(result.receipt.status, "recorded");
-    assert.equal(result.bank_transfer?.totals.paid, 100);
-    const replay = await recordBankReceipt(f.scope, request);
-    assert.equal(replay.receipt.id, result.receipt.id);
-    assert.deepEqual(f.counts(), { creates: 1, captures: 1 });
-    await assert.rejects(
-      recordBankReceipt(f.scope, { ...request, amount: "99" }),
-      /reused/,
-    );
-    assert.deepEqual(f.counts(), { creates: 1, captures: 1 });
-  } finally {
-    mock.restoreAll();
-  }
-});
-
-test("partial receipts use native remaining funds and reject overpayment before creating a collection", async () => {
-  const f = await setup();
-  try {
-    const first = await recordBankReceipt(f.scope, {
-      ...request,
-      amount: "40",
-    });
-    assert.equal(first.bank_transfer?.totals.remaining, 60);
-    await assert.rejects(
-      recordBankReceipt(f.scope, {
-        ...request,
-        amount: "61",
-        idempotency_key: "receipt-2",
-      }),
-      /exceeds/,
-    );
-    assert.deepEqual(f.counts(), { creates: 1, captures: 1 });
-    const last = await recordBankReceipt(f.scope, {
-      ...request,
-      amount: "60",
-      idempotency_key: "receipt-2",
-    });
-    assert.equal(last.bank_transfer?.totals.remaining, 0);
-    await recordBankReceipt(f.scope, { ...request, amount: "40" });
-    assert.deepEqual(f.counts(), { creates: 2, captures: 2 });
-  } finally {
-    mock.restoreAll();
-  }
-});
+test("merchant explicitly reconciles an unlinked native capture once, without another capture",async()=>{const f=await setup();try{
+ f.payment.captures.push({id:"already_received",amount:40});
+ const result=await recordBankReceipt(f.scope,{...request,capture_id:"already_received"});assert.equal(result.receipt.capture_id,"already_received");assert.equal(result.receipt.status,"recorded");assert.equal(f.counts().calls,0);
+ await assert.rejects(recordBankReceipt(f.scope,{...request,idempotency_key:"duplicate",capture_id:"already_received"}),/already linked/);
+ await assert.rejects(recordBankReceipt(f.scope,{...request,idempotency_key:"foreign",capture_id:"foreign"}),/does not belong/);
+}finally{mock.restoreAll();}});

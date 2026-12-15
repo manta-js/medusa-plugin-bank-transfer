@@ -262,6 +262,8 @@ async function merchantReceipt(req: MedusaRequest, res: MedusaResponse, segment:
           z.number().positive(),
           z.string().regex(/^\d+(\.\d+)?$/),
         ]),
+        payment_collection_id: z.string().min(1).max(120).optional(),
+        capture_id: z.string().min(1).max(120).optional(),
         reference: z.string().trim().min(1).max(500),
         idempotency_key: z
           .string()

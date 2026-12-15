@@ -84,6 +84,7 @@ test("native migration path exposes Migration subclasses", () => {
       "Migration20261028180002BankTransfer",
       "Migration20261211161500BankCheckout",
       "Migration20261213033000BankSelection",
+    "Migration20261215163000BankReceiptCapture",
     ],
   );
   for (const { Class } of migrations)
@@ -103,6 +104,7 @@ test("shared ledger with every suite module still leaves Bank Transfer tables pe
       "Migration20261028180002BankTransfer",
       "Migration20261211161500BankCheckout",
       "Migration20261213033000BankSelection",
+    "Migration20261215163000BankReceiptCapture",
     ],
   );
   const sql = (
