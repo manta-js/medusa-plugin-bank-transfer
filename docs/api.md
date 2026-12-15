@@ -22,9 +22,9 @@ The Admin collection uses native pagination controls. It reloads the current pag
 
 ## Merchant/native widget
 
-GET `/admin/bank-transfers/orders/:order_id`; `/proof/:proof_id/download`; POST `/review` `{action:"approve"|"reject",reason?}`; POST `/receipts` `{amount:string|number,reference,idempotency_key}`.
+GET `/admin/bank-transfers/orders/:order_id`; `/proof/:proof_id/download`; POST `/review` `{action:"approve"|"reject",reason?}`; POST `/receipts` `{amount:string|number,reference,idempotency_key,payment_collection_id?,capture_id?}`.
 
-Receipt records ONLY actually received funds via native payment collection + capture and per-order idempotency key. Identical replay returns existing receipt; changed amount/reference rejects; partial receipts supported. Proof approval does not capture. Historical merchant receipt remains allowed when provider disabled. No schedules/terms.
+Receipt records ONLY merchant-confirmed funds by capturing the existing Bank Payment on its native collection. `payment_collection_id` is required when the choice is ambiguous and always persisted on the receipt. `capture_id` is an explicit reconciliation reference to an actual matching native capture, not permission to fabricate one. Receipt retries use a per-order idempotency key. Identical replay returns existing receipt; changed amount/reference rejects; partial receipts supported. Proof approval does not capture. Historical merchant receipt remains allowed when provider disabled. No schedules/terms.
 
 Native widget zone `order.details.after` uses the normal Admin API for a native personal Order and the B2B API on the host’s `/b2b/orders/:id` detail. React component `OrderBankTransfer({orderId:string,companyContext?:boolean})` also exported from `src/admin/widgets/order-bank-transfer.tsx` for build-time optional host UI integration; it must not be imported by backend. Bank state null hides widget. Historical Bank state keeps it visible when disabled.
 
@@ -47,7 +47,7 @@ same financial operations.
 
 The read-only `totals` projection also exposes `captured` and `refunded` native
 facts. Existing `paid` remains net received (captures minus refunds, floored at
-zero); `remaining` keeps its existing calculation. These additive fields do not
+zero); `remaining` is the outstanding Order amount after gross captures, floored at zero; a refund does not reopen collection. These additive fields do not
 change receipt creation, release policies or fulfillment authorization. The
 tracking table distinguishes full/partial refunds from awaiting funds and keeps
 native Order cancellation separate from evidence review and received amounts.
@@ -62,3 +62,16 @@ keep an authoritative `merchantScope` bridge while those Orders and attributions
 remain. Standalone qualification means an actual installation without Core,
 its adapter or its data. The generic plugin does not inspect another plugin's
 schema or infer durable Company attribution from editable metadata.
+
+
+New native Bank sessions authorize as an offline payment commitment. Native
+captures and refunds retain their normal financial records, event lifecycle and
+merchant permissions. Uploading or accepting a proof never creates a capture.
+New receipts return Bank provider payments, not `pp_system_default`. Historical
+manual payments retain their original provider and are identified only by their
+persisted Bank receipt link.
+
+The read projection exposes native `payment_collections` and public `receipts`
+with collection/payment/capture identifiers. It omits PSP data, checkout context,
+receipt retry keys and merchant audit identities from the shared buyer-facing
+projection. Collection ownership and currency are revalidated before mutation.

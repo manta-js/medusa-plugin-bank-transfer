@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — native collection-linked Bank payments
+
+- Authorize Bank payments natively at checkout; record received funds through partial captures on the selected existing collection. Preserve historical manual-provider receipts.
+- Separate proof review from financial state; support explicit capture reconciliation and prevent collection above the Order gross-capture balance, including split and legacy receipts.
+- Use native Admin session/JWT transport for lists, details and private files. Fix row selection, replace the empty selection panel with a native detail drawer, and expose a reusable compact Payments panel.
+- Add capture identity and baseline through a non-destructive additive migration. This local candidate does not announce npm publication.
+
 ## 1.0.2 — candidate
 
 - Prepare durable Bank receipts before native payment sessions when Core supplies its verified server selection; preserve native B2C/older-host active-session behavior.
