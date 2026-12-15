@@ -44,8 +44,8 @@ export const BankTransfers = ({ companyContext = false }: BankTransfersProps = {
     helper.display({ id: "proof", header: bankLabel("Proof review"), cell: ({ row }) => <Badge size="2xsmall" color={row.original.proof && row.original.status === "approved" ? "green" : row.original.status === "rejected" ? "red" : "grey"}>{bankLabel(bankTransferRow(row.original).proof)}</Badge> }),
     helper.display({ id: "funds", header: bankLabel("Funds"), cell: ({ row }) => <Badge size="2xsmall" color={bankTransferRow(row.original).funds === "Received" ? "green" : "grey"}>{bankLabel(bankTransferRow(row.original).funds)}</Badge> }),
     helper.accessor(row => row.totals?.total ?? row.order?.total, { id: "expected", header: bankLabel("Expected"), align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
-    helper.accessor(row => row.totals?.captured, { id: "received", header: bankLabel("Received"), align: "right", cell: ({ row }) => money(row.original.totals?.captured, row.original.order?.currency_code) }),
-    helper.accessor(row => row.totals?.refunded, { id: "refunded", header: bankLabel("Refunded"), align: "right", cell: ({ row }) => money(row.original.totals?.refunded, row.original.order?.currency_code) }),
+    helper.accessor(row => row.bank_totals?.captured ?? row.totals?.captured, { id: "received", header: bankLabel("Received"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.captured ?? row.original.totals?.captured, row.original.order?.currency_code) }),
+    helper.accessor(row => row.bank_totals?.refunded ?? row.totals?.refunded, { id: "refunded", header: bankLabel("Refunded"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.refunded ?? row.original.totals?.refunded, row.original.order?.currency_code) }),
     helper.accessor(row => row.totals?.remaining, { id: "remaining", header: bankLabel("Remaining"), align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
   ];
   const table = useDataTable({

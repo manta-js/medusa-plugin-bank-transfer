@@ -1,4 +1,7 @@
 export const fr: Record<string, string> = {
+  "Native capture": "Encaissement natif",
+  "Recorded receipt": "Réception enregistrée",
+  "captured": "Encaissé",
   "Close": "Fermer",
   "Manual offline": "Enregistrement manuel hors ligne",
   "Payment collections": "Encaissements de la commande",

@@ -4,8 +4,9 @@ export function bankTransferRow(row: Row) {
   const address = row.order?.billing_address || row.order?.shipping_address || {};
   const customer = address.company || [address.first_name, address.last_name].filter(Boolean).join(" ") || row.order?.email || "—";
   const proof = !row.proof ? "Not submitted" : row.status === "approved" ? "Approved" : row.status === "rejected" ? "Rejected" : "Pending review";
-  const paid = row.totals?.paid, remaining = row.totals?.remaining;
-  const captured = row.totals?.captured, refunded = row.totals?.refunded;
+  const financial = row.bank_totals ?? row.totals;
+  const paid = financial?.paid, remaining = financial?.remaining;
+  const captured = financial?.captured, refunded = financial?.refunded;
   const funds = typeof paid !== "number" || typeof remaining !== "number" ? "Unavailable"
     : typeof refunded === "number" && refunded > 0
       ? typeof captured === "number" && captured > 0 && refunded >= captured ? "Refunded" : "Partially refunded"

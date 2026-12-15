@@ -18,7 +18,7 @@ export function BankReceiptFields({ order, remaining, currency, busy, amount, re
   return <>
     {restriction && <Text role="status" size="small" className="text-ui-fg-subtle">{bankLabel(restriction)}</Text>}
     <div className="grid gap-4 md:grid-cols-2">
-      <Label htmlFor="bank-receipt-amount">{bankLabel("Amount received")} ({currency.toUpperCase()})<Input id="bank-receipt-amount" type="number" min="0" step="any" required disabled={disabled} value={amount} onChange={event => setAmount(event.target.value)} /></Label>
+      <Label htmlFor="bank-receipt-amount">{bankLabel("Amount received")} ({currency.toUpperCase()})<Input id="bank-receipt-amount" type="number" min="0" max={remaining} step="any" required disabled={disabled} value={amount} onChange={event => setAmount(event.target.value)} /></Label>
       <Label htmlFor="bank-receipt-reference">{bankLabel("Transfer reference")}<Input id="bank-receipt-reference" maxLength={500} required disabled={disabled} value={reference} onChange={event => setReference(event.target.value)} /></Label>
     </div>
     <div><Button type="submit" disabled={disabled || !amount || Number(amount) <= 0 || !reference.trim()}>{busy ? bankLabel("Saving…") : bankLabel("Record received funds")}</Button></div>
