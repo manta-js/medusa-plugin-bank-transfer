@@ -3,7 +3,7 @@ import { bankLabel, useBankLocale, bankPagination } from "../i18n";
 import { bankReviewStatus } from "../lib/bank-table-state";
 import { TableFilterMenu } from "../lib/table-filter-menu";
 import { bankTransferRow } from "../lib/bank-transfer-row";
-import { Badge, Button, Container, Drawer, Heading, Text, DataTable, useDataTable, createDataTableColumnHelper, type DataTableFilteringState } from "@medusajs/ui";
+import { Badge, StatusBadge, Button, Container, Drawer, Heading, Text, DataTable, useDataTable, createDataTableColumnHelper, type DataTableFilteringState } from "@medusajs/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, money, type Row } from "../lib/api";
 import { useOrderBankTransfer } from "../lib/use-order-bank-transfer";
@@ -41,8 +41,8 @@ export const BankTransfers = ({ companyContext = false }: BankTransfersProps = {
       return <><button className="font-medium text-ui-fg-interactive hover:underline" disabled={listLoading} aria-expanded={selectedId === original.order_id} onClick={() => void choose(original.order_id)}>#{original.order?.display_id || original.order_id.slice(-8)}</button>{display.orderStatus && <Badge className="ml-2" size="2xsmall" color="red">{bankLabel(display.orderStatus)}</Badge>}</>;
     }}),
     helper.display({ id: "customer", header: bankLabel("Customer"), cell: ({ row }) => bankTransferRow(row.original).customer }),
-    helper.display({ id: "proof", header: bankLabel("Proof review"), cell: ({ row }) => <Badge size="2xsmall" color={row.original.proof && row.original.status === "approved" ? "green" : row.original.status === "rejected" ? "red" : "grey"}>{bankLabel(bankTransferRow(row.original).proof)}</Badge> }),
-    helper.display({ id: "funds", header: bankLabel("Funds"), cell: ({ row }) => <Badge size="2xsmall" color={bankTransferRow(row.original).funds === "Received" ? "green" : "grey"}>{bankLabel(bankTransferRow(row.original).funds)}</Badge> }),
+    helper.display({ id: "proof", header: bankLabel("Proof review"), cell: ({ row }) => <StatusBadge color={bankTransferRow(row.original).proof === "Approved" ? "green" : bankTransferRow(row.original).proof === "Rejected" ? "red" : bankTransferRow(row.original).proof === "Pending review" ? "orange" : "grey"}>{bankLabel(bankTransferRow(row.original).proof)}</StatusBadge> }),
+    helper.display({ id: "funds", header: bankLabel("Funds"), cell: ({ row }) => <StatusBadge color={bankTransferRow(row.original).funds === "Received" ? "green" : ["Partially received", "Awaiting funds"].includes(bankTransferRow(row.original).funds) ? "orange" : ["Refunded", "Partially refunded"].includes(bankTransferRow(row.original).funds) ? "purple" : "grey"}>{bankLabel(bankTransferRow(row.original).funds)}</StatusBadge> }),
     helper.accessor(row => row.totals?.total ?? row.order?.total, { id: "expected", header: bankLabel("Expected"), align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
     helper.accessor(row => row.bank_totals?.captured ?? row.totals?.captured, { id: "received", header: bankLabel("Received"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.captured ?? row.original.totals?.captured, row.original.order?.currency_code) }),
     helper.accessor(row => row.bank_totals?.refunded ?? row.totals?.refunded, { id: "refunded", header: bankLabel("Refunded"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.refunded ?? row.original.totals?.refunded, row.original.order?.currency_code) }),
