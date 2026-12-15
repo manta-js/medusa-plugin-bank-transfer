@@ -171,7 +171,8 @@ export const BankTransfers = ({ companyContext: companyOnly = false }: BankTrans
     } },
     onRowClick: (event, row) => {
       if (busy || listLoading || event.defaultPrevented || (event.target as HTMLElement).closest("a,button,input,select,textarea,[role=menuitem]")) return;
-      void choose(row.order_id);
+      const orderId = row.original?.order_id ?? row.order_id;
+      if (typeof orderId === "string" && orderId) void choose(orderId);
     },
   });
   const state = detail?.bank_transfer,
