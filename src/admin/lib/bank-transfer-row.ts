@@ -10,7 +10,8 @@ export function bankTransferRow(row: Row) {
   const funds = typeof paid !== "number" || typeof remaining !== "number" ? "Unavailable"
     : typeof refunded === "number" && refunded > 0
       ? typeof captured === "number" && captured > 0 && refunded >= captured ? "Refunded" : "Partially refunded"
-      : remaining === 0 ? "Received" : paid > 0 ? "Partially received" : "Awaiting funds";
+      : remaining === 0 && captured === 0 ? "No funds due"
+        : remaining === 0 ? "Received" : paid > 0 ? "Partially received" : "Awaiting funds";
   const orderStatus = row.order?.status === "canceled" ? "Canceled" : null;
   return { customer, proof, funds, orderStatus };
 }

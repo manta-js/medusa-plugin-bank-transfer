@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bankTransferRow } from "../src/admin/lib/bank-transfer-row";
+test("an order settled by another method does not invent received Bank funds", () => {
+ assert.equal(bankTransferRow({totals:{captured:100,paid:100,remaining:0},bank_totals:{captured:0,refunded:0,paid:0,remaining:0}}).funds,"No funds due");
+});
 test("approved proof does not present unpaid funds as received", () => {
  const display=bankTransferRow({proof:{id:"proof"},status:"approved",totals:{paid:0,remaining:100},order:{email:"buyer@example.test"}});
  assert.equal(display.proof,"Approved");assert.equal(display.funds,"Awaiting funds");assert.equal(display.customer,"buyer@example.test");
