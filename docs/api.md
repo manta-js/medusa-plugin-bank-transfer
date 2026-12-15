@@ -26,20 +26,19 @@ GET `/admin/bank-transfers/orders/:order_id`; `/proof/:proof_id/download`; POST 
 
 Receipt records ONLY actually received funds via native payment collection + capture and per-order idempotency key. Identical replay returns existing receipt; changed amount/reference rejects; partial receipts supported. Proof approval does not capture. Historical merchant receipt remains allowed when provider disabled. No schedules/terms.
 
-Native widget zone `order.details.after` uses same native admin API on any Order, including attributed Company Order. React component `OrderBankTransfer({orderId:string})` also exported from `src/admin/widgets/order-bank-transfer.tsx` for build-time optional host UI integration; it must not be imported by backend. Bank state null hides widget. Historical Bank state keeps it visible when disabled.
+Native widget zone `order.details.after` uses the normal Admin API for a native personal Order and the B2B API on the host’s `/b2b/orders/:id` detail. React component `OrderBankTransfer({orderId:string,companyContext?:boolean})` also exported from `src/admin/widgets/order-bank-transfer.tsx` for build-time optional host UI integration; it must not be imported by backend. Bank state null hides widget. Historical Bank state keeps it visible when disabled.
 
 ## Company-only merchant tracking
 
-The optional `context=company` query on `GET /admin/bank-transfers` restricts the
-merchant table to Company Orders. The host `bankTransferAccess` adapter must
-implement `merchantSubmissionFilter(): Record<string, unknown>`, returning a
-trusted native ORM predicate based on persisted Company attribution and confirmed
-Orders. It is combined with review filters before the native count and page.
-Missing adapter support refuses this context; editable Order metadata is never
-used as Company authority. The generated Manta application supplies Core's
-predicate. The standalone list without `context` keeps its generic B2C/B2B
-behavior and native merchant policies. The Admin URL is
-`/app/bank-transfers?context=company` for this view.
+Merchant routes fix the commerce segment on the server:
+
+- `/admin/bank-transfers` and its `/orders/:order_id` detail, review, receipt and proof-download routes expose only non-B2B Orders.
+- `/admin/b2b/bank-transfers` has the same routes and operations for attributed Company Orders only. The optional native facade is `/app/b2b/bank-transfers`; the generic personal facade remains `/app/bank-transfers`.
+- `context=company` and `context=all` are no longer accepted query parameters. Neither search parameters nor editable Order metadata can widen either API.
+
+An optional `bankTransferAccess.merchantScope` supplies `submissionFilter(segment)` and `assertOrderScope({order_id,segment})`, with segment `personal` or `company`. The predicate is applied before native count/pagination and is combined with the requested status/order filters. The guard runs before detail reads, private proof access or financial actions; opposite-scope resources return 404. The deprecated `merchantSubmissionFilter()` does not authorize either new segment.
+
+Standalone Medusa without Core needs no adapter or Core tables for normal tracking. B2B tracking refuses without the current adapter. When Core is registered, both routes refuse if the new merchant scope bridge is missing. The Core bridge excludes live contexts and durable Company placements from the personal segment; Company tracking requires actual live attribution plus the current merchant portfolio. An incomplete placement is hidden in both segments until attribution commits. Native drafts and deleted Orders are excluded in the composed bridge.
 
 The tracking table shows review of evidence separately from actual native funds:
 expected, received and remaining. Approval of a proof never makes its funds
@@ -56,5 +55,10 @@ native Order cancellation separate from evidence review and received amounts.
 The Admin tracking collection uses the public Medusa UI DataTable, with native
 pagination and a Toolbar/FilterBar. **Add filter → Review status** opens the
 native radio editor; clearing the filter restores the unfiltered server list.
-Changing a page or filter clears the selected detail. No local page-only filter
-or additional payment endpoint is introduced.
+Changing a page or filter clears the selected detail. No local page-only filter is used. Tracking segmentation does not change native payment creation or capture.
+
+When reconfiguring or disabling Core on a database that retains B2B commerce,
+keep an authoritative `merchantScope` bridge while those Orders and attributions
+remain. Standalone qualification means an actual installation without Core,
+its adapter or its data. The generic plugin does not inspect another plugin's
+schema or infer durable Company attribution from editable metadata.

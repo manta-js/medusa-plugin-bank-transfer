@@ -8,7 +8,7 @@ Native payment provider plus bank instructions, proof submission, merchant revie
 
 ## Upgrade and limits
 
-B2B Payments child uses /bank-transfers?context=company. Server Company scope is applied before count and pagination through the host adapter, failing closed if unavailable. The generated application registers its read-only Admin access bridge independently from Store commerce policy. Generic standalone listing remains available without Company context. Approval of proof alone never means funds were captured.
+B2B Payments child uses /b2b/bank-transfers and the route-owned /admin/b2b/bank-transfers API. Normal /bank-transfers and /admin/bank-transfers expose only non-B2B tracking. Legacy context query parameters are refused. Server Company scope is applied before count and pagination through the host adapter, failing closed if unavailable. The generated application registers its read-only Admin access bridge independently from Store commerce policy. Generic standalone listing remains available without Core or Company tables. With Core, both segments require the current merchantScope bridge. Approval of proof alone never means funds were captured.
 
 Back up persisted data before native migrations. Qualify fresh installation and upgrade/replay on disposable Factory data with the exact archives, frontend commit, backend build and seed recorded. Do not treat a metadata rewrite, source test, component fixture or old receipt as full application acceptance.
 

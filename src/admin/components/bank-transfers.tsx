@@ -1,7 +1,6 @@
 import { BankReceiptFields } from "./bank-receipt-fields";
-import { bankCompanyContext } from "../lib/admin-route";
+import { bankAdminApiPath } from "../lib/admin-route";
 import { bankLabel, useBankLocale, bankPagination } from "../i18n";
-import { useSearchParams } from "react-router-dom";
 import { bankReviewStatus } from "../lib/bank-table-state";
 import { TableFilterMenu } from "../lib/table-filter-menu";
 import { bankTransferRow } from "../lib/bank-transfer-row";
@@ -24,8 +23,8 @@ const helper = createDataTableColumnHelper<Row>();
 export type BankTransfersProps = { companyContext?: boolean };
 export const BankTransfers = ({ companyContext: companyOnly = false }: BankTransfersProps = {}) => {
   useBankLocale();
-  const [search] = useSearchParams();
-  const companyContext = bankCompanyContext(search, companyOnly);
+  const companyContext = companyOnly;
+  const apiPath = bankAdminApiPath(companyOnly);
   const [rows, setRows] = useState<Row[]>([]),
     [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<Row | null>(null),
@@ -62,7 +61,7 @@ export const BankTransfers = ({ companyContext: companyOnly = false }: BankTrans
     setNotice("");
   }, [companyContext]);
   const base = (id = selectedId) =>
-    `/admin/bank-transfers/orders/${encodeURIComponent(id)}`;
+    `${apiPath}/orders/${encodeURIComponent(id)}`;
   const choose = async (id: string) => {
     const version = ++generation.current;
     setSelectedId(id);
@@ -90,7 +89,7 @@ export const BankTransfers = ({ companyContext: companyOnly = false }: BankTrans
     const version = ++listGeneration.current;
     setListLoading(true);
     try {
-      const data = await api(`/admin/bank-transfers?limit=${pageSize}&offset=${offset}${reviewStatus === "all" ? "" : `&status=${reviewStatus}`}${companyContext ? "&context=company" : ""}`);
+      const data = await api(`${apiPath}?limit=${pageSize}&offset=${offset}${reviewStatus === "all" ? "" : `&status=${reviewStatus}`}`);
       if (version !== listGeneration.current) return;
       const total = data.count ?? 0;
       setCount(total);
@@ -105,7 +104,7 @@ export const BankTransfers = ({ companyContext: companyOnly = false }: BankTrans
     } finally {
       if (version === listGeneration.current) setListLoading(false);
     }
-  }, [offset, reviewStatus, companyContext]);
+  }, [offset, reviewStatus, apiPath]);
   useEffect(() => {
     void refreshList();
     return () => { listGeneration.current++; };

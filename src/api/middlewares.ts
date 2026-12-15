@@ -48,7 +48,7 @@ export default defineMiddlewares({
         },
       ],
     },
-    ...["/admin/bank-transfer-settings", "/admin/bank-transfers*"].map(
+    ...["/admin/bank-transfer-settings", "/admin/bank-transfers*", "/admin/b2b/bank-transfers*"].map(
       (matcher) => ({
         matcher,
         middlewares: [
@@ -75,30 +75,30 @@ export default defineMiddlewares({
       "/admin/bank-transfers",
       "/admin/bank-transfers/orders/:order_id",
       "/admin/bank-transfers/orders/:order_id/proof/:proof_id/download",
-    ].map((matcher) => ({
+    ].flatMap(matcher => [matcher, matcher.replace("/admin/bank-transfers", "/admin/b2b/bank-transfers")]).map((matcher) => ({
       matcher,
       method: "GET" as const,
       middlewares: [
         authorizeBankAdmin({ resource: "order", operation: "read" }),
       ],
     })),
-    {
-      matcher: "/admin/bank-transfers/orders/:order_id/review",
-      method: "POST",
+    ...["/admin/bank-transfers/orders/:order_id/review", "/admin/b2b/bank-transfers/orders/:order_id/review"].map(matcher => ({
+      matcher,
+      method: "POST" as const,
       middlewares: [
         authorizeBankAdmin({ resource: "order", operation: "update" }),
       ],
-    },
-    {
-      matcher: "/admin/bank-transfers/orders/:order_id/receipts",
-      method: "POST",
+    })),
+    ...["/admin/bank-transfers/orders/:order_id/receipts", "/admin/b2b/bank-transfers/orders/:order_id/receipts"].map(matcher => ({
+      matcher,
+      method: "POST" as const,
       middlewares: [
         authorizeBankAdmin([
           { resource: "order", operation: "update" },
           { resource: "capture", operation: "create" },
         ]),
       ],
-    },
+    })),
     ...["/store/bank-transfer-settings", "/store/bank-transfers*"].map(
       (matcher) => ({
         matcher,

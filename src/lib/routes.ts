@@ -1,4 +1,4 @@
-import { bankTransferAccess } from "./access";
+import { bankMerchantSubmissionFilter, assertBankMerchantOrderScope, type BankMerchantSegment } from "./access";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import {
   MedusaError,
@@ -80,9 +80,10 @@ async function orderView(req: MedusaRequest, order: any, admin = false) {
 export async function storeOrder(req: MedusaRequest, res: MedusaResponse) {
   return res.json(await orderView(req, await personalOrder(req)));
 }
-export async function adminOrder(req: MedusaRequest, res: MedusaResponse) {
+async function merchantOrder(req: MedusaRequest, res: MedusaResponse, segment: BankMerchantSegment) {
+  await assertBankMerchantOrderScope(req.scope, req.params.order_id, segment);
   const order = await nativeOrder(req.scope, req.params.order_id);
-  await ensurePersonalOrderSubmission(req.scope, order.id);
+  if (segment === "personal") await ensurePersonalOrderSubmission(req.scope, order.id);
   return res.json(await orderView(req, order, true));
 }
 export async function storeCart(req: MedusaRequest, res: MedusaResponse) {
@@ -152,11 +153,15 @@ async function download(
   req: MedusaRequest,
   res: MedusaResponse,
   store: boolean,
+  segment: BankMerchantSegment = "personal",
 ) {
   const type = req.params.cart_id ? "cart" : "order",
     id = req.params.cart_id ?? req.params.order_id;
   if (store) await getPersonalResource(req.scope, type, id, actor(req));
-  else await nativeOrder(req.scope, id);
+  else {
+    await assertBankMerchantOrderScope(req.scope, id, segment);
+    await nativeOrder(req.scope, id);
+  }
   const [proof] = await bankService(req.scope).listBankTransferProofs({
     id: req.params.proof_id,
     resource_type: type,
@@ -176,6 +181,8 @@ export const storeDownload = (req: MedusaRequest, res: MedusaResponse) =>
   download(req, res, true);
 export const adminDownload = (req: MedusaRequest, res: MedusaResponse) =>
   download(req, res, false);
+export const adminCompanyDownload = (req: MedusaRequest, res: MedusaResponse) =>
+  download(req, res, false, "company");
 export async function storePaymentSession(
   req: MedusaRequest,
   res: MedusaResponse,
@@ -200,21 +207,19 @@ export async function storePaymentSession(
     }),
   );
 }
-export async function adminList(req: MedusaRequest, res: MedusaResponse) {
-  const { limit, offset, status, order_id, context } = parse(
+async function merchantList(req: MedusaRequest, res: MedusaResponse, segment: BankMerchantSegment) {
+  const { limit, offset, status, order_id } = parse(
     z.object({
       limit: z.coerce.number().int().min(1).max(100).default(20),
       offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
       status: z.enum(["pending", "approved", "rejected"]).optional(),
       order_id: z.string().trim().min(1).max(120).optional(),
-      context: z.enum(["company"]).optional(),
     }).strict(),
     req.query ?? {},
   );
-  const filter = context === "company" ? bankTransferAccess(req.scope)?.merchantSubmissionFilter?.() : {};
-  if (!filter) throw new MedusaError(MedusaError.Types.FORBIDDEN, "Company bank transfer tracking requires the host access adapter");
+  const filter = bankMerchantSubmissionFilter(req.scope, segment);
   const [rows, count] = await bankService(req.scope).listAndCountBankTransferSubmissions(
-    { committed: true, ...(status ? { status } : {}), ...(order_id ? { order_id } : {}), ...filter },
+    { committed: true, ...(status ? { status } : {}), ...(order_id ? { order_id } : {}), ...(Object.keys(filter).length ? { $and: [filter] } : {}) },
     { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
   const projections = await getBankTransferProjections(
@@ -229,7 +234,8 @@ export async function adminList(req: MedusaRequest, res: MedusaResponse) {
     count, limit, offset,
   });
 }
-export async function adminReview(req: MedusaRequest, res: MedusaResponse) {
+async function merchantReview(req: MedusaRequest, res: MedusaResponse, segment: BankMerchantSegment) {
+  await assertBankMerchantOrderScope(req.scope, req.params.order_id, segment);
   const input = parse(
     z
       .object({
@@ -247,7 +253,8 @@ export async function adminReview(req: MedusaRequest, res: MedusaResponse) {
     }),
   });
 }
-export async function adminReceipt(req: MedusaRequest, res: MedusaResponse) {
+async function merchantReceipt(req: MedusaRequest, res: MedusaResponse, segment: BankMerchantSegment) {
+  await assertBankMerchantOrderScope(req.scope, req.params.order_id, segment);
   const input = parse(
     z
       .object({
@@ -273,3 +280,15 @@ export async function adminReceipt(req: MedusaRequest, res: MedusaResponse) {
     }),
   );
 }
+
+export const adminOrder = (req: MedusaRequest, res: MedusaResponse) => merchantOrder(req, res, "personal");
+export const adminCompanyOrder = (req: MedusaRequest, res: MedusaResponse) => merchantOrder(req, res, "company");
+
+export const adminList = (req: MedusaRequest, res: MedusaResponse) => merchantList(req, res, "personal");
+export const adminCompanyList = (req: MedusaRequest, res: MedusaResponse) => merchantList(req, res, "company");
+
+export const adminReview = (req: MedusaRequest, res: MedusaResponse) => merchantReview(req, res, "personal");
+export const adminCompanyReview = (req: MedusaRequest, res: MedusaResponse) => merchantReview(req, res, "company");
+
+export const adminReceipt = (req: MedusaRequest, res: MedusaResponse) => merchantReceipt(req, res, "personal");
+export const adminCompanyReceipt = (req: MedusaRequest, res: MedusaResponse) => merchantReceipt(req, res, "company");

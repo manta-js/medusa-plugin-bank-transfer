@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adminList } from "../src/lib/routes";
+import { adminList, adminCompanyList } from "../src/lib/routes";
 import { fixture } from "./fixtures";
 
 test("merchant list pages committed submissions with filters applied before count", async () => {
@@ -29,7 +29,7 @@ test("merchant list pages committed submissions with filters applied before coun
 });
 
 test("merchant pagination rejects invalid bounds and unknown filters", async () => {
-  for (const query of [{ limit: "0" }, { limit: "101" }, { offset: "-1" }, { offset: "1.5" }, { status: "paid" }, { committed: "false" }]) {
+  for (const query of [{ limit: "0" }, { limit: "101" }, { offset: "-1" }, { offset: "1.5" }, { status: "paid" }, { committed: "false" }, { context: "company" }, { context: "all" }]) {
     const { scope } = fixture();
     await assert.rejects(adminList({ scope, query } as any, {} as any), (error: any) => error.type === "invalid_data");
   }
@@ -57,16 +57,16 @@ test("merchant list defaults to a bounded page and returns the full committed co
 
 test("Company tracking fails closed without a host predicate before native list execution", async () => {
   const { scope } = fixture();
-  await assert.rejects(adminList({ scope, query: { context: "company" } } as any, {} as any), (error: any) => error.type === "not_allowed" || error.type === "forbidden");
+  await assert.rejects(adminCompanyList({ scope, query: {} } as any, {} as any), (error: any) => error.type === "not_allowed" || error.type === "forbidden");
 });
 test("Company predicate is passed into native count and page, never a post-page filter", async () => {
   const { scope, service } = fixture();
   const original = scope.resolve;
   scope.hasRegistration = (key: string) => key === "bankTransferAccess";
-  scope.resolve = (key: string) => key === "bankTransferAccess" ? {merchantSubmissionFilter:()=>({order_id:{ $in: ["company_order"] }})} : original(key);
+  scope.resolve = (key: string) => key === "bankTransferAccess" ? {merchantScope:{submissionFilter:()=>({order_id:{ $in: ["company_order"] }}),assertOrderScope:async()=>{}}} : original(key);
   let filters: any, config: any;
   service.listAndCountBankTransferSubmissions = async (f: any,c: any) => {filters=f;config=c;return [[],0];};
   let response: any;
-  await adminList({scope,query:{context:"company",status:"approved",limit:"20",offset:"40"}} as any,{json:(body:any)=>{response=body;}} as any);
-  assert.deepEqual(filters.order_id,{ $in:["company_order"] });assert.equal(filters.status,"approved");assert.equal(config.skip,40);assert.equal(config.take,20);assert.equal(response.count,0);
+  await adminCompanyList({scope,query:{status:"approved",limit:"20",offset:"40"}} as any,{json:(body:any)=>{response=body;}} as any);
+  assert.deepEqual(filters.$and,[{order_id:{ $in:["company_order"] }}]);assert.equal(filters.status,"approved");assert.equal(config.skip,40);assert.equal(config.take,20);assert.equal(response.count,0);
 });

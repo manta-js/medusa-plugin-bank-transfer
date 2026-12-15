@@ -1,10 +1,19 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError } from "@medusajs/framework/utils";
 
+export type BankMerchantSegment = "personal" | "company";
+export interface BankMerchantScope {
+  /** Applied inside the native database query, before count and pagination. */
+  submissionFilter(segment: BankMerchantSegment): Record<string, unknown>;
+  /** Validate durable attribution before any detail, proof or mutation. Opposite scope is 404. */
+  assertOrderScope(input: { order_id: string; segment: BankMerchantSegment }): Promise<void>;
+}
+
 /** Optional host integration. Must revalidate current membership and persisted
  * Company attribution on EVERY call; metadata and browser company IDs are not authority. */
 export interface BankTransferAccess {
-  /** Trusted server-side predicate, applied before merchant list count/page. */
+  merchantScope?: BankMerchantScope;
+  /** Legacy integration only; never used to infer the personal complement. */
   merchantSubmissionFilter?(): Record<string, unknown>;
   assertResourceAccess(input: {
     customer_id: string;
@@ -49,4 +58,27 @@ export async function assertBankResourceAccess(
       MedusaError.Types.FORBIDDEN,
       "Bank resource is not owned by this customer",
     );
+}
+
+
+function merchantScope(scope: MedusaContainer, segment: BankMerchantSegment): BankMerchantScope | null {
+  const adapter = bankTransferAccess(scope);
+  const integration = adapter?.merchantScope;
+  if (integration && typeof integration.submissionFilter === "function" && typeof integration.assertOrderScope === "function") return integration;
+  if (segment === "company" || adapter || scope.hasRegistration?.("b2b_core"))
+    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Bank tracking requires the current merchant scope adapter");
+  return null;
+}
+
+export function bankMerchantSubmissionFilter(scope: MedusaContainer, segment: BankMerchantSegment): Record<string, unknown> {
+  const integration = merchantScope(scope, segment);
+  if (!integration) return {};
+  const filter = integration.submissionFilter(segment);
+  if (!filter || typeof filter !== "object" || Array.isArray(filter) || !Object.keys(filter).length)
+    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Bank merchant scope predicate is missing");
+  return filter;
+}
+
+export async function assertBankMerchantOrderScope(scope: MedusaContainer, orderId: string, segment: BankMerchantSegment): Promise<void> {
+  await merchantScope(scope, segment)?.assertOrderScope({ order_id: orderId, segment });
 }

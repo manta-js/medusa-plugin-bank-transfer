@@ -1,3 +1,5 @@
+import { useLocation } from "react-router-dom";
+import { bankAdminApiPath, bankOrderCompanyContext } from "../lib/admin-route";
 import { bankLabel, useBankLocale } from "../i18n";
 import { defineWidgetConfig } from "@medusajs/admin-sdk";
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types";
@@ -6,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, download, money, type Row } from "../lib/api";
 
 /** Also usable by an optional host's B2B Order detail. */
-export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
+export const OrderBankTransfer = ({ orderId, companyContext = false }: { orderId: string; companyContext?: boolean }) => {
   useBankLocale();
   const [detail, setDetail] = useState<Row | null>(null);
   const [error, setError] = useState("");
@@ -16,7 +18,7 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
   const [notice, setNotice] = useState("");
   const generation = useRef(0);
   const request = useRef({ signature: "", key: "" });
-  const base = `/admin/bank-transfers/orders/${encodeURIComponent(orderId)}`;
+  const base = `${bankAdminApiPath(companyContext)}/orders/${encodeURIComponent(orderId)}`;
   useEffect(() => {
     const version = ++generation.current;
     setDetail(null);
@@ -166,8 +168,9 @@ export const OrderBankTransfer = ({ orderId }: { orderId: string }) => {
     </Container>
   );
 };
-const Widget = ({ data }: DetailWidgetProps<AdminOrder>) => (
-  <OrderBankTransfer key={data.id} orderId={data.id} />
-);
+const Widget = ({ data }: DetailWidgetProps<AdminOrder>) => {
+  const { pathname } = useLocation();
+  return <OrderBankTransfer key={data.id} orderId={data.id} companyContext={bankOrderCompanyContext(pathname)} />;
+};
 export default Widget;
 export const config = defineWidgetConfig({ zone: "order.details.after" });
