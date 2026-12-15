@@ -55,6 +55,9 @@ const BankTransfers = () => {
     setSelectedId("");
     setDetail(null);
     setLoading(false);
+    // Operations from the previous context are invalidated above, so their
+    // finally blocks cannot release this new view. Release it here instead.
+    setBusy(false);
     setError("");
     setNotice("");
   }, [companyContext]);
