@@ -1,5 +1,7 @@
 # Manta Bank Transfer documentation
 
+[Coordinated Beta features and migration limits](beta-1.md)
+
 - [Overview](overview.md)
 - [Installation](installation.md)
 - [Api](api.md)
