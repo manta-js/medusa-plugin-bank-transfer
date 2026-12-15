@@ -5,12 +5,14 @@ import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "@medusajs/ui";
 import i18next from "i18next";
 import { I18nextProvider } from "react-i18next";
+import { useOrderBankTransfer } from "../src/admin/lib/use-order-bank-transfer";
 import { BankTransfers } from "../src/admin/components/bank-transfers";
 import Widget, { OrderBankTransfer } from "../src/admin/widgets/order-bank-transfer";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 await i18next.init({ lng: "en", resources: {}, initImmediate: false });
 const companyContext = new URLSearchParams(location.search).get("scope") === "company";
-function Tracking() { const [scope, setScope] = useState(companyContext); useEffect(() => { Object.assign(window, { bankSwitchScope: () => setScope(value => !value) }); }, []); return <BankTransfers companyContext={scope}/>; }
+function Probe({ scope }: { scope: boolean }) { const resource = useOrderBankTransfer({ orderId: "order_41", companyContext: scope }); useLayoutEffect(() => { const host = window as unknown as { bankHookTrace?: unknown[]; bankOldRefresh?: () => Promise<void> }; host.bankHookTrace ??= []; host.bankHookTrace.push({ scope, hasDetail: Boolean(resource.detail), loading: resource.loading }); if (!scope && resource.detail && !host.bankOldRefresh) host.bankOldRefresh = resource.refresh; }); return null; }
+function Tracking() { const [scope, setScope] = useState(companyContext); useEffect(() => { Object.assign(window, { bankSwitchScope: () => setScope(value => !value) }); }, []); return <>{new URLSearchParams(location.search).has("probe") && <Probe scope={scope}/>}<BankTransfers companyContext={scope}/></>; }
 function Embed() { const [mounted, setMounted] = useState(true); return <><button onClick={() => setMounted(value => !value)}>Toggle embedding</button>{mounted && <OrderBankTransfer orderId="order_41" companyContext={companyContext} embedded/>}<Widget data={{ id: "order_41" } as never}/></>; }
 const cache = new QueryClient();
 const orderKey = ["orders", "detail", "order_41"];
