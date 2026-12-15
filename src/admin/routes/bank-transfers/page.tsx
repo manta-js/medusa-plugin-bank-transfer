@@ -185,7 +185,7 @@ const BankTransfers = () => {
                 <Table.Body>{rows.map(row => {
                   const display = bankTransferRow(row);
                   return <Table.Row key={row.order_id} data-bank-order={row.order_id} className={selectedId === row.order_id ? "bg-ui-bg-subtle" : ""}>
-                    <Table.Cell><button className="font-medium text-ui-fg-interactive hover:underline" disabled={busy || listLoading} aria-expanded={selectedId === row.order_id} onClick={() => void choose(row.order_id)}>#{row.order?.display_id || row.order_id.slice(-8)}</button></Table.Cell>
+                    <Table.Cell><button className="font-medium text-ui-fg-interactive hover:underline" disabled={busy || listLoading} aria-expanded={selectedId === row.order_id} onClick={() => void choose(row.order_id)}>#{row.order?.display_id || row.order_id.slice(-8)}</button>{display.orderStatus && <Badge className="ml-2" size="2xsmall" color="red">{display.orderStatus}</Badge>}</Table.Cell>
                     <Table.Cell>{display.customer}</Table.Cell>
                     <Table.Cell><Badge size="2xsmall" color={row.proof && row.status === "approved" ? "green" : row.status === "rejected" ? "red" : "grey"}>{display.proof}</Badge></Table.Cell>
                     <Table.Cell><Badge size="2xsmall" color={display.funds === "Received" ? "green" : "grey"}>{display.funds}</Badge></Table.Cell>

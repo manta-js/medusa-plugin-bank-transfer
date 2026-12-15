@@ -11,3 +11,9 @@ test("native partial/full amounts and missing totals remain distinct", () => {
  assert.equal(bankTransferRow({totals:{}}).funds,"Unavailable");
  assert.equal(bankTransferRow({status:"approved"}).proof,"Not submitted");
 });
+test("canceled native order remains visible separately from proof and real funds", () => {
+ const display=bankTransferRow({order:{status:"canceled"},proof:{id:"proof"},status:"approved",totals:{paid:40,remaining:60}});
+ assert.equal(display.orderStatus,"Canceled");
+ assert.equal(display.proof,"Approved");assert.equal(display.funds,"Partially received");
+ assert.equal(bankTransferRow({order:{status:"pending"},totals:{paid:0,remaining:100}}).orderStatus,null);
+});
