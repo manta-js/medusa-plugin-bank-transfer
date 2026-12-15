@@ -36,6 +36,19 @@ const BankTransfers = () => {
   const listGeneration = useRef(0);
   const generation = useRef(0),
     receiptKey = useRef({ signature: "", key: "" });
+  useEffect(() => {
+    // Never retain generic/B2C rows or details when entering Company tracking.
+    generation.current++;
+    listGeneration.current++;
+    setRows([]);
+    setCount(0);
+    setOffset(0);
+    setSelectedId("");
+    setDetail(null);
+    setLoading(false);
+    setError("");
+    setNotice("");
+  }, [companyContext]);
   const base = (id = selectedId) =>
     `/admin/bank-transfers/orders/${encodeURIComponent(id)}`;
   const choose = async (id: string) => {
