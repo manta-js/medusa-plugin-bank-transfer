@@ -78,7 +78,9 @@ export const fr: Record<string, string> = {
   "Order awaiting funds": "Commande en attente de fonds",
   "Order awaiting merchant approval": "Commande en attente de validation du marchand",
   "Order confirmed — preparation after funds are received": "Commande confirmée — préparation après réception des fonds",
-  "Order accepted — preparation allowed": "Commande acceptée — préparation autorisée"
+  "Order accepted — preparation allowed": "Commande acceptée — préparation autorisée" ,
+  "Canceled orders cannot receive new payments.": "Les commandes annulées ne peuvent plus recevoir de paiements.",
+  "Draft orders cannot receive payments.": "Les brouillons de commande ne peuvent pas recevoir de paiements."
 };
 export const en = Object.fromEntries(Object.keys(fr).map(key => [key, key]));
 export function bankMessage(text: string, language = "en") { return language.startsWith("fr") ? fr[text] ?? text : text; }

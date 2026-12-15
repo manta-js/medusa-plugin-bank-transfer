@@ -1,3 +1,4 @@
+import { BankReceiptFields } from "../../components/bank-receipt-fields";
 import { bankLabel, useBankLocale, bankPagination } from "../../i18n";
 import { useSearchParams } from "react-router-dom";
 import { CreditCard } from "@medusajs/icons";
@@ -351,44 +352,7 @@ const BankTransfers = () => {
                     >
                       <Heading level="h3">{bankLabel("Record received funds")}</Heading>
                       <Text size="small">{bankLabel("This action records funds the merchant has received. It does not move money in a bank account.")}</Text>
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <Label htmlFor="bank-receipt-amount">
-                          {bankLabel("Amount received")} ({currency.toUpperCase()})
-                          <Input
-                            id="bank-receipt-amount"
-                            type="number"
-                            min="0"
-                            step="any"
-                            required
-                            disabled={busy || totals.remaining === 0}
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                          />
-                        </Label>
-                        <Label htmlFor="bank-receipt-reference">{bankLabel("Transfer reference")}<Input
-                            id="bank-receipt-reference"
-                            maxLength={500}
-                            required
-                            disabled={busy || totals.remaining === 0}
-                            value={reference}
-                            onChange={(e) => setReference(e.target.value)}
-                          />
-                        </Label>
-                      </div>
-                      <div>
-                        <Button
-                          type="submit"
-                          disabled={
-                            busy ||
-                            totals.remaining === 0 ||
-                            !amount ||
-                            Number(amount) <= 0 ||
-                            !reference.trim()
-                          }
-                        >
-                          {busy ? bankLabel("Saving…") : bankLabel("Record received funds")}
-                        </Button>
-                      </div>
+                      <BankReceiptFields order={order} remaining={totals.remaining} currency={currency} busy={busy} amount={amount} reference={reference} setAmount={setAmount} setReference={setReference} />
                     </form>
                   }
                 </>
