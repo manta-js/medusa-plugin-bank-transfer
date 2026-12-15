@@ -1,3 +1,5 @@
-import { Navigate, useLocation } from "react-router-dom";
-import { legacyAdminLocation } from "../../lib/admin-route";
-export default function LegacyAdminRedirect() { return <Navigate replace to={legacyAdminLocation(useLocation())}/>; }
+import { defineRouteConfig } from "@medusajs/admin-sdk";
+import { CreditCard } from "@medusajs/icons";
+import { BankTransfers } from "../../components/bank-transfers";
+export default function GenericBankTransfers() { return <BankTransfers/>; }
+export const config = defineRouteConfig({ label: "Bank transfers", translationNs: "manta-bank-transfer", icon: CreditCard });
