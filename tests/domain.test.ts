@@ -102,10 +102,17 @@ test("native captures and refunds determine funds; explicit paid release remains
   f.order.payment_collections[0].payments[0].refunds = [
     { id: "ref", amount: 10 },
   ];
-  assert.equal(
-    (await getBankTransferState(f.scope, "order"))?.totals.remaining,
-    10,
-  );
+  const refunded = await getBankTransferState(f.scope, "order");
+  assert.equal(refunded?.totals.remaining, 10);
+  assert.equal(refunded?.totals.captured, 100);
+  assert.equal(refunded?.totals.refunded, 10);
+  assert.equal(refunded?.totals.paid, 90);
+  f.order.payment_collections[0].payments[0].refunds.push({ id: "refund-rest", amount: 90 });
+  const fullyRefunded = await getBankTransferState(f.scope, "order");
+  assert.equal(fullyRefunded?.totals.captured, 100);
+  assert.equal(fullyRefunded?.totals.refunded, 100);
+  assert.equal(fullyRefunded?.totals.paid, 0);
+  assert.equal(fullyRefunded?.totals.remaining, 100);
 });
 test("cart proof binds to native order and compensation restores the original cart evidence", async () => {
   const f = fixture();

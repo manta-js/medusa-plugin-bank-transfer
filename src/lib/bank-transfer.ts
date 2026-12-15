@@ -537,18 +537,22 @@ function projectBankState(
   const settings = bankSnapshotSchema.parse(s.settings);
   const currency = native.currency_code;
   const seen = new Set<string>();
-  let received = 0n;
+  let received = 0n, captured = 0n, refunded = 0n;
   for (const collection of native.payment_collections ?? [])
     for (const payment of collection.payments ?? []) {
       for (const capture of payment.captures ?? [])
         if (!seen.has(capture.id)) {
           seen.add(capture.id);
-          received += minor(capture.amount, currency, true);
+          const amount = minor(capture.amount, currency, true);
+          received += amount;
+          captured += amount;
         }
       for (const refund of payment.refunds ?? [])
         if (!seen.has(refund.id)) {
           seen.add(refund.id);
-          received -= minor(refund.amount, currency, true);
+          const amount = minor(refund.amount, currency, true);
+          received -= amount;
+          refunded += amount;
         }
     }
   const total = minor(native.total, currency, true),
@@ -582,6 +586,8 @@ function projectBankState(
     customer_id: s.customer_id,
     totals: {
       total: major(total, currency),
+      captured: major(captured, currency),
+      refunded: major(refunded, currency),
       paid: major(paid, currency),
       remaining: major(total > paid ? total - paid : 0n, currency),
       currency_code: currency,

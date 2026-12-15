@@ -45,3 +45,10 @@ The tracking table shows review of evidence separately from actual native funds:
 expected, received and remaining. Approval of a proof never makes its funds
 column show received. The existing detail review and receipt actions remain the
 same financial operations.
+
+The read-only `totals` projection also exposes `captured` and `refunded` native
+facts. Existing `paid` remains net received (captures minus refunds, floored at
+zero); `remaining` keeps its existing calculation. These additive fields do not
+change receipt creation, release policies or fulfillment authorization. The
+tracking table distinguishes full/partial refunds from awaiting funds and keeps
+native Order cancellation separate from evidence review and received amounts.

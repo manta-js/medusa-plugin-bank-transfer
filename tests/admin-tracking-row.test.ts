@@ -17,3 +17,7 @@ test("canceled native order remains visible separately from proof and real funds
  assert.equal(display.proof,"Approved");assert.equal(display.funds,"Partially received");
  assert.equal(bankTransferRow({order:{status:"pending"},totals:{paid:0,remaining:100}}).orderStatus,null);
 });
+test("refunded native funds are not presented as awaiting a new transfer", () => {
+ assert.equal(bankTransferRow({totals:{captured:100,refunded:100,paid:0,remaining:100}}).funds,"Refunded");
+ assert.equal(bankTransferRow({totals:{captured:100,refunded:30,paid:70,remaining:30}}).funds,"Partially refunded");
+});

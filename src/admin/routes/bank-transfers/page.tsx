@@ -180,7 +180,7 @@ const BankTransfers = () => {
                 <Table.Header><Table.Row>
                   <Table.HeaderCell>Order</Table.HeaderCell><Table.HeaderCell>Customer</Table.HeaderCell>
                   <Table.HeaderCell>Proof review</Table.HeaderCell><Table.HeaderCell>Funds</Table.HeaderCell>
-                  <Table.HeaderCell>Expected</Table.HeaderCell><Table.HeaderCell>Received</Table.HeaderCell><Table.HeaderCell>Remaining</Table.HeaderCell>
+                  <Table.HeaderCell>Expected</Table.HeaderCell><Table.HeaderCell>Received</Table.HeaderCell><Table.HeaderCell>Refunded</Table.HeaderCell><Table.HeaderCell>Remaining</Table.HeaderCell>
                 </Table.Row></Table.Header>
                 <Table.Body>{rows.map(row => {
                   const display = bankTransferRow(row);
@@ -190,7 +190,8 @@ const BankTransfers = () => {
                     <Table.Cell><Badge size="2xsmall" color={row.proof && row.status === "approved" ? "green" : row.status === "rejected" ? "red" : "grey"}>{display.proof}</Badge></Table.Cell>
                     <Table.Cell><Badge size="2xsmall" color={display.funds === "Received" ? "green" : "grey"}>{display.funds}</Badge></Table.Cell>
                     <Table.Cell>{money(row.totals?.total ?? row.order?.total, row.order?.currency_code)}</Table.Cell>
-                    <Table.Cell>{money(row.totals?.paid, row.order?.currency_code)}</Table.Cell>
+                    <Table.Cell>{money(row.totals?.captured, row.order?.currency_code)}</Table.Cell>
+                    <Table.Cell>{money(row.totals?.refunded, row.order?.currency_code)}</Table.Cell>
                     <Table.Cell>{money(row.totals?.remaining, row.order?.currency_code)}</Table.Cell>
                   </Table.Row>;
                 })}</Table.Body>
@@ -231,7 +232,7 @@ const BankTransfers = () => {
                     Transfer reference:{" "}
                     {state?.reference || order?.display_id || selectedId}
                   </Text>
-                  <div className="grid gap-4 md:grid-cols-3">
+                  <div className="grid gap-4 md:grid-cols-4">
                     <div>
                       <Text size="small">Order total</Text>
                       <Text weight="plus">
@@ -239,10 +240,14 @@ const BankTransfers = () => {
                       </Text>
                     </div>
                     <div>
-                      <Text size="small">Recorded funds</Text>
+                      <Text size="small">Net received</Text>
                       <Text weight="plus" data-bank-paid>
                         {money(totals.paid, currency)}
                       </Text>
+                    </div>
+                    <div>
+                      <Text size="small">Refunded</Text>
+                      <Text weight="plus">{money(totals.refunded, currency)}</Text>
                     </div>
                     <div>
                       <Text size="small">Remaining balance</Text>
