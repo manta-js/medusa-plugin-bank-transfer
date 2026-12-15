@@ -23,9 +23,10 @@ export function useOrderBankTransfer({ orderId, companyContext = false, enabled 
     }
   }, [base, enabled, identity]);
   useEffect(() => {
+    active.current = identity;
     if (enabled && orderId) void refresh().catch(() => undefined);
     else setSnapshot({ identity, detail: null, loading: false, error: "" });
-    return () => { generation.current++; };
+    return () => { generation.current++; if (active.current === identity) active.current = ""; };
   }, [refresh, enabled, orderId, identity]);
   const visible = snapshot.identity === identity;
   const detail = visible && snapshot.detail?.order?.id === orderId && (!snapshot.detail.bank_transfer || snapshot.detail.bank_transfer.order_id === orderId) ? snapshot.detail : null;

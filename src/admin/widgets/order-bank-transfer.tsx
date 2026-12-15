@@ -21,7 +21,7 @@ export const OrderBankTransfer = ({ orderId, companyContext = false, embedded = 
   const state = current.detail?.bank_transfer, currency = state?.totals?.currency_code || current.detail?.order?.currency_code;
   if (!state && !current.error) return null;
   const Content = embedded ? "section" : Container;
-  return <Content className="space-y-3" data-bank-transfer-order-widget data-bank-payment-embedding={embedded && state ? orderId : undefined}>
+  return <Content className={embedded ? "space-y-3 px-6 py-4" : "space-y-3"} data-bank-transfer-order-widget data-bank-payment-embedding={embedded && state ? orderId : undefined}>
     <div className="flex flex-wrap items-center justify-between gap-3"><Heading level="h3">{bankLabel("Bank transfer")}</Heading>{state && <Badge>{bankLabel(bankTransferRow({ ...state, order: current.detail?.order }).funds)}</Badge>}</div>
     {current.error && <Text role="alert">{current.error}</Text>}
     {state && <><div className="flex flex-wrap gap-4"><Text size="small">{bankLabel("Received:")} {money(state.bank_totals?.captured ?? state.totals.captured, currency)}</Text><Text size="small">{bankLabel("Remaining:")} {money(state.totals.remaining, currency)}</Text></div><Button size="small" variant="secondary" onClick={() => { setOpen(true); void current.refresh().catch(() => undefined); }}>{bankLabel("Manage bank transfer")}</Button></>}

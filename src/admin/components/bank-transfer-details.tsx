@@ -16,7 +16,9 @@ export function BankTransferDetails({ orderId, companyContext = false, resource,
   const generation = useRef(0), receipt = useRef({ signature: "", key: "" });
   useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
   const base = `${bankAdminApiPath(companyContext)}/orders/${encodeURIComponent(orderId)}`;
-  useEffect(() => { generation.current++; setBusy(false); setFailure(""); setNotice(""); setReason(""); setRecording(false); setAmount(""); setReference(""); setCollectionId(""); setPreview(null); receipt.current = { signature: "", key: "" }; return () => { generation.current++; }; }, [base]);
+  const activeBase = useRef(base);
+  activeBase.current = base;
+  useEffect(() => { activeBase.current = base; generation.current++; setBusy(false); setFailure(""); setNotice(""); setReason(""); setRecording(false); setAmount(""); setReference(""); setCollectionId(""); setPreview(null); receipt.current = { signature: "", key: "" }; return () => { generation.current++; if (activeBase.current === base) activeBase.current = ""; }; }, [base]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   const state = detail?.bank_transfer, order = detail?.order, totals = state?.totals ?? {}, currency = totals.currency_code || order?.currency_code || "eur";
   const collections: Row[] = state?.payment_collections ?? [];
@@ -27,11 +29,11 @@ export function BankTransferDetails({ orderId, companyContext = false, resource,
   const bankTotals = state?.bank_totals ?? totals;
   const closed = order?.status === "canceled" || order?.is_draft_order;
   const canRecord = state?.committed && !closed && Number(totals.remaining) > 0 && Number(bankTotals.remaining) > 0;
-  const run = async (operation: (current: () => boolean) => Promise<void>, refreshAfter = false) => {
-    if (busy) return;
-    const version = generation.current, current = () => version === generation.current;
+  const run = async (operation: (current: () => boolean) => Promise<void>) => {
+    if (busy || activeBase.current !== base) return;
+    const version = generation.current, current = () => version === generation.current && activeBase.current === base;
     setBusy(true); setFailure(""); setNotice("");
-    try { await operation(current); if (refreshAfter && current()) { await refresh(); if (current()) { await onChanged?.(); setNotice(bankLabel("Received funds recorded in the payment history")); } } }
+    try { await operation(current); }
     catch (problem) { if (current()) setFailure((problem as Error).message); }
     finally { if (current()) setBusy(false); }
   };
@@ -59,7 +61,7 @@ export function BankTransferDetails({ orderId, companyContext = false, resource,
     <section className="space-y-3" data-bank-receipts-section><Heading level="h3">{bankLabel("Received payments")}</Heading>
       {receipts.length ? <Table><Table.Header><Table.Row><Table.HeaderCell>{bankLabel("Received")}</Table.HeaderCell><Table.HeaderCell>{bankLabel("Transfer reference")}</Table.HeaderCell><Table.HeaderCell>{bankLabel("Payment collection")}</Table.HeaderCell></Table.Row></Table.Header><Table.Body>{receipts.map(item => <Table.Row key={item.id}><Table.Cell>{money(item.amount, item.currency_code || currency)}<Text size="xsmall">{item.created_at ? new Date(item.created_at).toLocaleDateString() : "—"} · {bankLabel(item.status)}</Text></Table.Cell><Table.Cell className="break-all">{item.reference || "—"}<Text size="xsmall">{bankLabel(item.source)}</Text></Table.Cell><Table.Cell className="break-all">{item.payment_collection_id || "—"}</Table.Cell></Table.Row>)}</Table.Body></Table> : <Text size="small">{bankLabel("No received payments recorded.")}</Text>}
       {canRecord && !recording && <Button disabled={busy} onClick={() => { setAmount(available.length > 1 && !targetId ? "" : limit); setRecording(true); }}>{bankLabel("Record received funds")}</Button>}
-      {canRecord && recording && <form className="space-y-4" data-bank-receipt-form onSubmit={event => { event.preventDefault(); const signature = JSON.stringify([base, targetId, amount, reference.trim()]); if (signature !== receipt.current.signature) receipt.current = { signature, key: crypto.randomUUID() }; void run(async current => { if (available.length > 1 && !targetId) throw new Error(bankLabel("Choose a payment collection")); await api(`${base}/receipts`, "POST", { amount, reference: reference.trim(), idempotency_key: receipt.current.key, ...(targetId ? { payment_collection_id: targetId } : {}) }); if (!current()) return; await refresh(); if (current()) { await onChanged?.(); setRecording(false); setReference(""); setCollectionId(""); receipt.current = { signature: "", key: "" }; setNotice(bankLabel("Received funds recorded in the payment history")); } }); }}>
+      {canRecord && recording && <form className="space-y-4" data-bank-receipt-form onSubmit={event => { event.preventDefault(); const signature = JSON.stringify([base, targetId, amount, reference.trim()]); if (signature !== receipt.current.signature) receipt.current = { signature, key: crypto.randomUUID() }; void run(async current => { if (available.length > 1 && !targetId) throw new Error(bankLabel("Choose a payment collection")); await api(`${base}/receipts`, "POST", { amount, reference: reference.trim(), idempotency_key: receipt.current.key, ...(targetId ? { payment_collection_id: targetId } : {}) }); if (!current()) return; await refresh(); if (current()) { await onChanged?.(); if (!current()) return; setRecording(false); setReference(""); setCollectionId(""); receipt.current = { signature: "", key: "" }; setNotice(bankLabel("Received funds recorded in the payment history")); } }); }}>
         <Text size="small">{bankLabel("This action records funds the merchant has received. It does not move money in a bank account.")}</Text>
         {available.length > 1 && <div className="space-y-2"><Label>{bankLabel("Payment collection")}</Label><Select value={collectionId} onValueChange={id => { setCollectionId(id); setAmount(collectionReceiptLimit(totals.remaining, available.find(collection => collection.id === id), currency)); }} disabled={busy}><Select.Trigger><Select.Value placeholder={bankLabel("Choose a payment collection")}/></Select.Trigger><Select.Content>{available.map(collection => <Select.Item key={collection.id} value={collection.id}>{collection.id} · {money(Number(collection.amount) - Number(collection.captured_amount ?? 0), currency)}</Select.Item>)}</Select.Content></Select></div>}
         <BankReceiptFields order={order} remaining={Number(limit)} currency={currency} busy={busy} amount={amount} reference={reference} setAmount={setAmount} setReference={setReference}/><Button size="small" variant="transparent" type="button" disabled={busy} onClick={() => setRecording(false)}>{bankLabel("Cancel")}</Button>
