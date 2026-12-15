@@ -54,3 +54,19 @@ test("merchant list defaults to a bounded page and returns the full committed co
   assert.equal(response.offset, 0);
   assert.equal(response.bank_transfers.length, 20);
 });
+
+test("Company tracking fails closed without a host predicate before native list execution", async () => {
+  const { scope } = fixture();
+  await assert.rejects(adminList({ scope, query: { context: "company" } } as any, {} as any), (error: any) => error.type === "not_allowed" || error.type === "forbidden");
+});
+test("Company predicate is passed into native count and page, never a post-page filter", async () => {
+  const { scope, service } = fixture();
+  const original = scope.resolve;
+  scope.hasRegistration = (key: string) => key === "bankTransferAccess";
+  scope.resolve = (key: string) => key === "bankTransferAccess" ? {merchantSubmissionFilter:()=>({order_id:{ $in: ["company_order"] }})} : original(key);
+  let filters: any, config: any;
+  service.listAndCountBankTransferSubmissions = async (f: any,c: any) => {filters=f;config=c;return [[],0];};
+  let response: any;
+  await adminList({scope,query:{context:"company",status:"approved",limit:"20",offset:"40"}} as any,{json:(body:any)=>{response=body;}} as any);
+  assert.deepEqual(filters.order_id,{ $in:["company_order"] });assert.equal(filters.status,"approved");assert.equal(config.skip,40);assert.equal(config.take,20);assert.equal(response.count,0);
+});

@@ -27,3 +27,21 @@ GET `/admin/bank-transfers/orders/:order_id`; `/proof/:proof_id/download`; POST 
 Receipt records ONLY actually received funds via native payment collection + capture and per-order idempotency key. Identical replay returns existing receipt; changed amount/reference rejects; partial receipts supported. Proof approval does not capture. Historical merchant receipt remains allowed when provider disabled. No schedules/terms.
 
 Native widget zone `order.details.after` uses same native admin API on any Order, including attributed Company Order. React component `OrderBankTransfer({orderId:string})` also exported from `src/admin/widgets/order-bank-transfer.tsx` for build-time optional host UI integration; it must not be imported by backend. Bank state null hides widget. Historical Bank state keeps it visible when disabled.
+
+## Company-only merchant tracking
+
+The optional `context=company` query on `GET /admin/bank-transfers` restricts the
+merchant table to Company Orders. The host `bankTransferAccess` adapter must
+implement `merchantSubmissionFilter(): Record<string, unknown>`, returning a
+trusted native ORM predicate based on persisted Company attribution and confirmed
+Orders. It is combined with review filters before the native count and page.
+Missing adapter support refuses this context; editable Order metadata is never
+used as Company authority. The generated Manta application supplies Core's
+predicate. The standalone list without `context` keeps its generic B2C/B2B
+behavior and native merchant policies. The Admin URL is
+`/app/bank-transfers?context=company` for this view.
+
+The tracking table shows review of evidence separately from actual native funds:
+expected, received and remaining. Approval of a proof never makes its funds
+column show received. The existing detail review and receipt actions remain the
+same financial operations.

@@ -76,6 +76,7 @@ const publicProof = (p: any) =>
     : null;
 const orderFields = [
   "id",
+  "email",
   "display_id",
   "customer_id",
   "metadata",

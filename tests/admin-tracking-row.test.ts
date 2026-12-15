@@ -1,0 +1,13 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bankTransferRow } from "../src/admin/lib/bank-transfer-row";
+test("approved proof does not present unpaid funds as received", () => {
+ const display=bankTransferRow({proof:{id:"proof"},status:"approved",totals:{paid:0,remaining:100},order:{email:"buyer@example.test"}});
+ assert.equal(display.proof,"Approved");assert.equal(display.funds,"Awaiting funds");assert.equal(display.customer,"buyer@example.test");
+});
+test("native partial/full amounts and missing totals remain distinct", () => {
+ assert.equal(bankTransferRow({totals:{paid:40,remaining:60}}).funds,"Partially received");
+ assert.equal(bankTransferRow({totals:{paid:100,remaining:0}}).funds,"Received");
+ assert.equal(bankTransferRow({totals:{}}).funds,"Unavailable");
+ assert.equal(bankTransferRow({status:"approved"}).proof,"Not submitted");
+});

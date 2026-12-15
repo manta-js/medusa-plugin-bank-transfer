@@ -4,6 +4,8 @@ import { MedusaError } from "@medusajs/framework/utils";
 /** Optional host integration. Must revalidate current membership and persisted
  * Company attribution on EVERY call; metadata and browser company IDs are not authority. */
 export interface BankTransferAccess {
+  /** Trusted server-side predicate, applied before merchant list count/page. */
+  merchantSubmissionFilter?(): Record<string, unknown>;
   assertResourceAccess(input: {
     customer_id: string;
     resource_type: "cart" | "order";

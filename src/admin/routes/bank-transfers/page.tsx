@@ -1,3 +1,6 @@
+import { useSearchParams } from "react-router-dom";
+import { CreditCard } from "@medusajs/icons";
+import { bankTransferRow } from "../../lib/bank-transfer-row";
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import {
   Badge,
@@ -8,10 +11,13 @@ import {
   Label,
   Text,
   Table,
+  Select,
 } from "@medusajs/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, download, money, type Row } from "../../lib/api";
 const BankTransfers = () => {
+  const [search] = useSearchParams();
+  const companyContext = search.get("context") === "company";
   const [rows, setRows] = useState<Row[]>([]),
     [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<Row | null>(null),
@@ -22,6 +28,7 @@ const BankTransfers = () => {
     [reason, setReason] = useState("");
   const [amount, setAmount] = useState(""),
     [reference, setReference] = useState("");
+  const [reviewStatus, setReviewStatus] = useState("all");
   const pageSize = 20;
   const [offset, setOffset] = useState(0),
     [count, setCount] = useState(0),
@@ -58,7 +65,7 @@ const BankTransfers = () => {
     const version = ++listGeneration.current;
     setListLoading(true);
     try {
-      const data = await api(`/admin/bank-transfers?limit=${pageSize}&offset=${offset}`);
+      const data = await api(`/admin/bank-transfers?limit=${pageSize}&offset=${offset}${reviewStatus === "all" ? "" : `&status=${reviewStatus}`}${companyContext ? "&context=company" : ""}`);
       if (version !== listGeneration.current) return;
       const total = data.count ?? 0;
       setCount(total);
@@ -73,7 +80,7 @@ const BankTransfers = () => {
     } finally {
       if (version === listGeneration.current) setListLoading(false);
     }
-  }, [offset]);
+  }, [offset, reviewStatus, companyContext]);
   useEffect(() => {
     void refreshList();
     return () => { listGeneration.current++; };
@@ -124,16 +131,17 @@ const BankTransfers = () => {
               Review proof of transfer and record received funds separately.
             </Text>
           </div>
-          <Button
-            variant="secondary"
-            disabled={loading || listLoading || busy}
-            onClick={() => {
-              setError("");
-              void refreshList();
-            }}
-          >
-            Refresh bank transfers
-          </Button>
+          <div className="w-48">
+            <Select value={reviewStatus} onValueChange={(value) => { changePage(0); setReviewStatus(value); }} disabled={busy}>
+              <Select.Trigger aria-label="Review status"><Select.Value /></Select.Trigger>
+              <Select.Content>
+                <Select.Item value="all">All reviews</Select.Item>
+                <Select.Item value="pending">Pending review</Select.Item>
+                <Select.Item value="approved">Approved</Select.Item>
+                <Select.Item value="rejected">Rejected</Select.Item>
+              </Select.Content>
+            </Select>
+          </div>
         </div>
       </Container>
       {error && (
@@ -144,9 +152,9 @@ const BankTransfers = () => {
         </Container>
       )}
       {notice && <Text role="status">{notice}</Text>}
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">
+      <div className="flex min-w-0 flex-col gap-6">
         <Container className="flex min-w-0 flex-col gap-3" aria-busy={listLoading}>
-          <Heading level="h2">Orders</Heading>
+          <Heading level="h2">Transfer tracking</Heading>
           {listLoading && <Text role="status">Loading bank transfers…</Text>}
           {!rows.length && !listLoading ? (
             <Text>
@@ -154,26 +162,27 @@ const BankTransfers = () => {
               provider will appear here.
             </Text>
           ) : (
-            rows.map((row) => (
-              <button
-                key={row.order_id}
-                data-bank-order={row.order_id}
-                disabled={busy || listLoading}
-                className={`rounded-md border p-4 text-left ${selectedId === row.order_id ? "border-ui-border-interactive bg-ui-bg-subtle" : "border-ui-border-base"}`}
-                onClick={() => void choose(row.order_id)}
-              >
-                <strong>
-                  Order {row.order?.display_id || row.order_id.slice(-8)}
-                </strong>
-                <Text size="small">{row.message || "Awaiting transfer"}</Text>
-                <Text size="small">
-                  {money(
-                    row.order?.total ?? row.totals?.total,
-                    row.order?.currency_code,
-                  )}
-                </Text>
-              </button>
-            ))
+            <div className="overflow-x-auto">
+              <Table>
+                <Table.Header><Table.Row>
+                  <Table.HeaderCell>Order</Table.HeaderCell><Table.HeaderCell>Customer</Table.HeaderCell>
+                  <Table.HeaderCell>Proof review</Table.HeaderCell><Table.HeaderCell>Funds</Table.HeaderCell>
+                  <Table.HeaderCell>Expected</Table.HeaderCell><Table.HeaderCell>Received</Table.HeaderCell><Table.HeaderCell>Remaining</Table.HeaderCell>
+                </Table.Row></Table.Header>
+                <Table.Body>{rows.map(row => {
+                  const display = bankTransferRow(row);
+                  return <Table.Row key={row.order_id} data-bank-order={row.order_id} className={selectedId === row.order_id ? "bg-ui-bg-subtle" : ""}>
+                    <Table.Cell><button className="font-medium text-ui-fg-interactive hover:underline" disabled={busy || listLoading} aria-expanded={selectedId === row.order_id} onClick={() => void choose(row.order_id)}>#{row.order?.display_id || row.order_id.slice(-8)}</button></Table.Cell>
+                    <Table.Cell>{display.customer}</Table.Cell>
+                    <Table.Cell><Badge size="2xsmall" color={row.proof && row.status === "approved" ? "green" : row.status === "rejected" ? "red" : "grey"}>{display.proof}</Badge></Table.Cell>
+                    <Table.Cell><Badge size="2xsmall" color={display.funds === "Received" ? "green" : "grey"}>{display.funds}</Badge></Table.Cell>
+                    <Table.Cell>{money(row.totals?.total ?? row.order?.total, row.order?.currency_code)}</Table.Cell>
+                    <Table.Cell>{money(row.totals?.paid, row.order?.currency_code)}</Table.Cell>
+                    <Table.Cell>{money(row.totals?.remaining, row.order?.currency_code)}</Table.Cell>
+                  </Table.Row>;
+                })}</Table.Body>
+              </Table>
+            </div>
           )}
           <Table.Pagination
             count={count}
@@ -395,4 +404,4 @@ const BankTransfers = () => {
   );
 };
 export default BankTransfers;
-export const config = defineRouteConfig({ label: "Bank transfers" });
+export const config = defineRouteConfig({ label: "Bank transfers", icon: CreditCard });

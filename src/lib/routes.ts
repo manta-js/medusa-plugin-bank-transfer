@@ -1,3 +1,4 @@
+import { bankTransferAccess } from "./access";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import {
   MedusaError,
@@ -200,17 +201,20 @@ export async function storePaymentSession(
   );
 }
 export async function adminList(req: MedusaRequest, res: MedusaResponse) {
-  const { limit, offset, status, order_id } = parse(
+  const { limit, offset, status, order_id, context } = parse(
     z.object({
       limit: z.coerce.number().int().min(1).max(100).default(20),
       offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
       status: z.enum(["pending", "approved", "rejected"]).optional(),
       order_id: z.string().trim().min(1).max(120).optional(),
+      context: z.enum(["company"]).optional(),
     }).strict(),
     req.query ?? {},
   );
+  const filter = context === "company" ? bankTransferAccess(req.scope)?.merchantSubmissionFilter?.() : {};
+  if (!filter) throw new MedusaError(MedusaError.Types.FORBIDDEN, "Company bank transfer tracking requires the host access adapter");
   const [rows, count] = await bankService(req.scope).listAndCountBankTransferSubmissions(
-    { committed: true, ...(status ? { status } : {}), ...(order_id ? { order_id } : {}) },
+    { committed: true, ...(status ? { status } : {}), ...(order_id ? { order_id } : {}), ...filter },
     { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
   const projections = await getBankTransferProjections(
