@@ -4,11 +4,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { useDate } from "@medusajs/dashboard/hooks";
+import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
-import { BankTransferDetails } from "../src/admin/components/bank-transfer-details";
+// These native public exports receive build-time constants from the real Admin host.
+// Provide inert test-only values before loading them; no SDK operation is invoked.
+Object.assign(globalThis, { __BACKEND_URL__: "http://127.0.0.1:1", __AUTH_TYPE__: "session", __JWT_TOKEN_STORAGE_KEY__: "bank-date-ssr" });
+const nativeRequire = createRequire(resolve("tests/admin-drawer-presentation.test.ts"));
+const { useDate } = nativeRequire("@medusajs/dashboard/hooks") as typeof import("@medusajs/dashboard/hooks");
+const { BankTransferDetails } = nativeRequire("../src/admin/components/bank-transfer-details") as typeof import("../src/admin/components/bank-transfer-details");
 
 i18n.use(initReactI18next).init({ lng: "en", fallbackLng: "en", initAsync: false, resources: { en: { translation: {} }, fr: { translation: {} } } });
 const createdAt = "2026-12-15T14:35:00Z";
