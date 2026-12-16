@@ -1,3 +1,4 @@
+import { bankCustomerIdentity } from "../lib/customer-identity";
 import { bankAdminApiPath } from "../lib/admin-route";
 import { bankLabel, useBankLocale, bankPagination, bankLocale } from "../i18n";
 import { bankReviewStatus } from "../lib/bank-table-state";
@@ -43,14 +44,12 @@ export const BankTransfers = ({ companyContext = false }: BankTransfersProps = {
     const ids = [...new Set(rows.map(row => row.order?.customer_id).filter((id): id is string => typeof id === "string" && Boolean(id)))];
     void Promise.all(ids.map(async id => {
       try {
-        const response = await api(`/admin/customers/${encodeURIComponent(id)}?fields=id,first_name,last_name,email`);
-        const customer = response.customer;
-        if (!customer || customer.id !== id) return null;
-        return [id, { name: [customer.first_name, customer.last_name].filter(Boolean).join(" "), email: customer.email || "" }] as const;
+        const customer = await bankCustomerIdentity(id, companyContext, api);
+        return customer ? [id, customer] as const : null;
       } catch { return null; }
     })).then(entries => { if (live) setCustomerNames(Object.fromEntries(entries.filter(entry => entry !== null))); });
     return () => { live = false; };
-  }, [rows]);
+  }, [rows, companyContext]);
   const changePage = (next: number) => { setSelectedId(""); setOffset(next); };
   const columns = [
     helper.display({ id: "order", header: bankLabel("Order"), cell: ({ row }) => {
