@@ -1,6 +1,7 @@
+import { useDate } from "@medusajs/dashboard/hooks";
 import { bankCustomerIdentity } from "../lib/customer-identity";
 import { bankAdminApiPath } from "../lib/admin-route";
-import { bankLabel, useBankLocale, bankPagination, bankLocale } from "../i18n";
+import { bankLabel, useBankLocale, bankPagination } from "../i18n";
 import { bankReviewStatus } from "../lib/bank-table-state";
 import { TableFilterMenu } from "../lib/table-filter-menu";
 import { bankTransferRow } from "../lib/bank-transfer-row";
@@ -13,6 +14,7 @@ const helper = createDataTableColumnHelper<Row>();
 export type BankTransfersProps = { companyContext?: boolean };
 export const BankTransfers = ({ companyContext = false }: BankTransfersProps = {}) => {
   useBankLocale();
+  const { getFullDate } = useDate();
   const apiPath = bankAdminApiPath(companyContext);
   const [rows, setRows] = useState<Row[]>([]), [selectedId, setSelectedId] = useState("");
   const [customerNames, setCustomerNames] = useState<Record<string, { name: string; email: string }>>({});
@@ -69,7 +71,7 @@ export const BankTransfers = ({ companyContext = false }: BankTransfersProps = {
     helper.accessor(row => row.bank_totals?.captured ?? row.totals?.captured, { id: "received", header: bankLabel("Received"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.captured ?? row.original.totals?.captured, row.original.order?.currency_code) }),
     helper.accessor(row => row.bank_totals?.refunded ?? row.totals?.refunded, { id: "refunded", header: bankLabel("Refunded"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.refunded ?? row.original.totals?.refunded, row.original.order?.currency_code) }),
     helper.accessor(row => row.totals?.remaining, { id: "remaining", header: bankLabel("Remaining"), align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
-    helper.accessor("created_at", { header: bankLabel("Created"), enableSorting: true, cell: ({ getValue }) => getValue() ? new Date(getValue()).toLocaleDateString(bankLocale()) : "—" }),
+    helper.accessor("created_at", { header: bankLabel("Created"), enableSorting: true, cell: ({ getValue }) => getValue() ? getFullDate({ date: getValue() }) : "—" }),
   ];
   const table = useDataTable({
     columns, data: rows, rowCount: count, getRowId: row => row.order_id,

@@ -2,8 +2,16 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
+import { useDate } from "@medusajs/dashboard/hooks";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import ts from "typescript";
 import { BankTransferDetails } from "../src/admin/components/bank-transfer-details";
 
+i18n.use(initReactI18next).init({ lng: "en", fallbackLng: "en", initAsync: false, resources: { en: { translation: {} }, fr: { translation: {} } } });
+const createdAt = "2026-12-15T14:35:00Z";
 function render(proofStatus = "approved", remaining = 20, collectionStatus = "authorized", closed = false) {
   return renderToStaticMarkup(createElement(BankTransferDetails, {
     orderId: "order_1",
@@ -13,6 +21,7 @@ function render(proofStatus = "approved", remaining = 20, collectionStatus = "au
         order: { id: "order_1", display_id: 43, status: closed ? "canceled" : "pending", currency_code: "eur" },
         proofs: [{ id: "proof_1", filename: "proof.pdf" }],
         bank_transfer: {
+          receipts: [{ id: "receipt_1", amount: 20, status: "recorded", created_at: createdAt }],
           order_id: "order_1", status: proofStatus, proof: { id: "proof_1" }, committed: true,
           totals: { total: 40, paid: 20, captured: 20, remaining, currency_code: "eur" },
           payment_collections: [{ id: "paycol_1", status: collectionStatus, amount: 40, captured_amount: 20, payments: [{ provider_id: "pp_bank-transfer_bank" }] }],
@@ -40,4 +49,29 @@ test("Bank proof review groups the labeled reason and separates wrapping actions
   assert.match(html, /Accepting proof does not mark any payment as received/);
   const canceled = render("approved", 20, "authorized", true);
   assert.doesNotMatch(canceled, /data-bank-proof-review-form|Accept proof|Request new proof/);
+});
+
+
+test("Bank receipt history uses the public native locale formatter with time in English and French", async () => {
+  function NativeDate() { return createElement("p", {}, useDate().getFullDate({ date: createdAt, includeTime: true })); }
+  for (const language of ["en", "fr"]) {
+    await i18n.changeLanguage(language);
+    const expected = renderToStaticMarkup(createElement(NativeDate)).replace(/^<p>|<\/p>$/g, "");
+    assert.ok(render().includes(expected), `Bank history must render exactly the native ${language} date and time`);
+    assert.doesNotMatch(expected, /12\/15|15\/12/);
+  }
+  await i18n.changeLanguage("en");
+});
+test("Bank list and history both consume public useDate with their native date-only and date-time contracts", () => {
+  const calls = (file: string) => {
+    const source = ts.createSourceFile(file, readFileSync(resolve("tests", file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const dates: ts.CallExpression[] = [];
+    function visit(node: ts.Node) { if (ts.isCallExpression(node) && node.expression.getText(source) === "getFullDate") dates.push(node); ts.forEachChild(node, visit); }
+    visit(source);
+    assert.ok(source.statements.some(statement => ts.isImportDeclaration(statement) && statement.moduleSpecifier.getText(source) === '"@medusajs/dashboard/hooks"' && statement.importClause?.getText(source).includes("useDate")));
+    assert.doesNotMatch(source.text, /toLocaleDateString/);
+    return dates.map(call => call.arguments[0].getText(source));
+  };
+  assert.deepEqual(calls("../src/admin/components/bank-transfers.tsx"), ["{ date: getValue() }"]);
+  assert.deepEqual(calls("../src/admin/components/bank-transfer-details.tsx"), ["{ date: item.created_at, includeTime: true }"]);
 });
