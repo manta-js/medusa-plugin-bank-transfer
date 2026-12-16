@@ -36,10 +36,10 @@ const BankTransferSettings = () => {
     };
   }, []);
   return (
-    <Container className="flex flex-col gap-6">
-      <div>
+    <Container className="p-0">
+      <div className="px-6 py-4">
         <Heading>{bankLabel("Bank transfer")}</Heading>
-        <Text>{bankLabel("Configure customer instructions and the proof required before order confirmation.")}</Text>
+        <Text size="small" className="text-ui-fg-subtle">{bankLabel("Configure customer instructions and the proof required before order confirmation.")}</Text>
       </div>
       {error && (
         <Text role="alert" className="text-ui-fg-error">
@@ -54,7 +54,7 @@ const BankTransferSettings = () => {
         />
       ) : (
         <form
-          className="flex flex-col gap-6"
+          className="flex flex-col divide-y"
           onSubmit={async (e) => {
             e.preventDefault();
             if (busy) return;
@@ -78,7 +78,7 @@ const BankTransferSettings = () => {
             }
           }}
         >
-          <div className="flex items-center gap-x-2">
+          <div className="flex items-center gap-x-3 px-6 py-4">
             <Switch
               id="bank-transfer-enabled"
               checked={settings.enabled}
@@ -89,7 +89,7 @@ const BankTransferSettings = () => {
             />
             <Label htmlFor="bank-transfer-enabled">{bankLabel("Enable bank transfer")}</Label>
           </div>
-          <div className="flex items-center gap-x-2">
+          <div className="flex items-center gap-x-3 px-6 py-4">
             <Switch
               id="bank-transfer-proof-required"
               checked={settings.proof_required}
@@ -100,7 +100,7 @@ const BankTransferSettings = () => {
             />
             <Label htmlFor="bank-transfer-proof-required">{bankLabel("Require proof before customer confirmation")}</Label>
           </div>
-          <div className="flex flex-col gap-y-2">
+          <div className="flex flex-col gap-y-2 px-6 py-4">
             <Label htmlFor="bank-transfer-instructions">{bankLabel("Transfer instructions and merchant bank details")}</Label>
             <Textarea
               id="bank-transfer-instructions"
@@ -113,10 +113,10 @@ const BankTransferSettings = () => {
               }
             />
           </div>
-          <Text size="small">{bankLabel("These are the receiving merchant's bank details. No customer bank details are requested. Submitted proof does not mean funds have been received.")}</Text>
-          <Text size="small">{bankLabel("The provider must also be registered and enabled in the checkout region.")}</Text>
-          <div>
-            <Button type="submit" disabled={busy}>
+          <Text size="small" className="px-6 py-4 text-ui-fg-subtle">{bankLabel("These are the receiving merchant's bank details. No customer bank details are requested. Submitted proof does not mean funds have been received.")}</Text>
+          <Text size="small" className="px-6 py-4 text-ui-fg-subtle">{bankLabel("The provider must also be registered and enabled in the checkout region.")}</Text>
+          <div className="flex justify-end px-6 py-4">
+            <Button size="small" type="submit" disabled={busy}>
               {busy ? bankLabel("Saving…") : bankLabel("Save settings")}
             </Button>
           </div>
@@ -127,3 +127,5 @@ const BankTransferSettings = () => {
 };
 export default BankTransferSettings;
 // Navigation is registered only under native Settings.
+
+export const handle = { breadcrumb: () => bankLabel("Bank transfer"), seo: () => ({ title: bankLabel("Bank transfer") }) };

@@ -208,19 +208,31 @@ export async function storePaymentSession(
   );
 }
 async function merchantList(req: MedusaRequest, res: MedusaResponse, segment: BankMerchantSegment) {
-  const { limit, offset, status, order_id } = parse(
+  const { limit, offset, status, order_id, q, order } = parse(
     z.object({
       limit: z.coerce.number().int().min(1).max(100).default(20),
       offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
       status: z.enum(["pending", "approved", "rejected"]).optional(),
       order_id: z.string().trim().min(1).max(120).optional(),
+      q: z.string().trim().min(1).max(20).regex(/^#?[1-9]\d*$/, "Search by order number").refine(value => Number.isSafeInteger(Number(value.replace(/^#/, ""))), "Order number is too large").optional(),
+      order: z.enum(["created_at", "-created_at", "status", "-status"]).default("-created_at"),
     }).strict(),
     req.query ?? {},
   );
   const filter = bankMerchantSubmissionFilter(req.scope, segment);
+  const predicates: Record<string, unknown>[] = Object.keys(filter).length ? [filter] : [];
+  if (q) {
+    const matching = await req.scope.resolve<any>(ContainerRegistrationKeys.QUERY).graph({
+      entity: "order", fields: ["id"], filters: { display_id: Number(q.replace(/^#/, "")) }, pagination: { take: 2 },
+    });
+    if (matching.data.length > 1) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Order number is ambiguous");
+    predicates.push({ order_id: { $in: matching.data.map((record: { id: string }) => record.id) } });
+  }
+  const descending = order.startsWith("-");
+  const field = descending ? order.slice(1) : order;
   const [rows, count] = await bankService(req.scope).listAndCountBankTransferSubmissions(
-    { committed: true, ...(status ? { status } : {}), ...(order_id ? { order_id } : {}), ...(Object.keys(filter).length ? { $and: [filter] } : {}) },
-    { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
+    { committed: true, ...(status ? { status } : {}), ...(order_id ? { order_id } : {}), ...(predicates.length ? { $and: predicates } : {}) },
+    { order: { [field]: descending ? "DESC" : "ASC", id: "DESC" }, take: limit, skip: offset },
   );
   const projections = await getBankTransferProjections(
     req.scope,
@@ -229,7 +241,7 @@ async function merchantList(req: MedusaRequest, res: MedusaResponse, segment: Ba
   return res.json({
     bank_transfers: rows.map((row) => {
       const projection = projections.get(row.order_id)!;
-      return { ...projection.state, order: projection.order };
+      return { ...projection.state, order: projection.order, created_at: row.created_at };
     }),
     count, limit, offset,
   });

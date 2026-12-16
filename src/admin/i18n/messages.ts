@@ -1,4 +1,6 @@
 export const fr: Record<string, string> = {
+  "Created": "Création", "Search order number": "Rechercher un numéro de commande",
+  "Company": "Entreprise", "Buyer": "Acheteur", "Billing company": "Entreprise de facturation", "Company unavailable": "Entreprise indisponible", "Name unavailable": "Nom indisponible",
   "No funds due": "Aucun montant à recevoir",
   "Native capture": "Encaissement natif",
   "Recorded receipt": "Réception enregistrée",
