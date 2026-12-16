@@ -64,13 +64,13 @@ export const BankTransfers = ({ companyContext = false }: BankTransfersProps = {
       const email = customer?.email || row.original.order?.email;
       return <div><Text size="small" weight="plus">{customer?.name || bankLabel("Name unavailable")}</Text>{email && <Text size="xsmall" className="text-ui-fg-subtle">{email}</Text>}</div>;
     } }),
-    helper.display({ id: "status", enableSorting: true, header: bankLabel("Proof review"), cell: ({ row }) => <StatusBadge color={bankTransferRow(row.original).proof === "Approved" ? "green" : bankTransferRow(row.original).proof === "Rejected" ? "red" : bankTransferRow(row.original).proof === "Pending review" ? "orange" : "grey"}>{bankLabel(bankTransferRow(row.original).proof)}</StatusBadge> }),
+    helper.accessor(row => row.status, { id: "status", enableSorting: true, header: bankLabel("Proof review"), cell: ({ row }) => <StatusBadge color={bankTransferRow(row.original).proof === "Approved" ? "green" : bankTransferRow(row.original).proof === "Rejected" ? "red" : bankTransferRow(row.original).proof === "Pending review" ? "orange" : "grey"}>{bankLabel(bankTransferRow(row.original).proof)}</StatusBadge> }),
     helper.display({ id: "funds", header: bankLabel("Funds"), cell: ({ row }) => <StatusBadge color={bankTransferRow(row.original).funds === "Received" ? "green" : ["Partially received", "Awaiting funds"].includes(bankTransferRow(row.original).funds) ? "orange" : ["Refunded", "Partially refunded"].includes(bankTransferRow(row.original).funds) ? "purple" : "grey"}>{bankLabel(bankTransferRow(row.original).funds)}</StatusBadge> }),
     helper.accessor(row => row.totals?.total ?? row.order?.total, { id: "expected", header: bankLabel("Expected"), align: "right", cell: ({ row }) => money(row.original.totals?.total ?? row.original.order?.total, row.original.order?.currency_code) }),
     helper.accessor(row => row.bank_totals?.captured ?? row.totals?.captured, { id: "received", header: bankLabel("Received"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.captured ?? row.original.totals?.captured, row.original.order?.currency_code) }),
     helper.accessor(row => row.bank_totals?.refunded ?? row.totals?.refunded, { id: "refunded", header: bankLabel("Refunded"), align: "right", cell: ({ row }) => money(row.original.bank_totals?.refunded ?? row.original.totals?.refunded, row.original.order?.currency_code) }),
-    helper.accessor("created_at", { header: bankLabel("Created"), enableSorting: true, cell: ({ getValue }) => getValue() ? new Date(getValue()).toLocaleDateString(bankLocale()) : "—" }),
     helper.accessor(row => row.totals?.remaining, { id: "remaining", header: bankLabel("Remaining"), align: "right", cell: ({ row }) => money(row.original.totals?.remaining, row.original.order?.currency_code) }),
+    helper.accessor("created_at", { header: bankLabel("Created"), enableSorting: true, cell: ({ getValue }) => getValue() ? new Date(getValue()).toLocaleDateString(bankLocale()) : "—" }),
   ];
   const table = useDataTable({
     columns, data: rows, rowCount: count, getRowId: row => row.order_id,
